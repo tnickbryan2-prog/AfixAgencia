@@ -14,6 +14,10 @@
   const fd = (k) => { const d = D(k); return `${["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`; };
   const norm = (m) => String(m || "").trim().replace(/\s+/g, " ").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
+  // CPVC y Heavy no entran al comparativo Afix vs. Oatey (config.VENTAS.EXCLUIR); su registro e historial se conservan
+  const EXCL = new RegExp((CFG.VENTAS && CFG.VENTAS.EXCLUIR) || "cpvc|heavy", "i");
+  const enComparativo = (sku) => !EXCL.test(sku);
+
   let el = null, rows = [], loaded = false, loading = false, err = "";
   let st = { wk: null, tienda: "" };
 
@@ -29,7 +33,7 @@
     const W = inW(st.wk), P = inW(prevWk);
 
     const marcas = [...new Set(W.map((r) => r.marcaN))].sort((a, b) => (a === "Afix" ? -1 : b === "Afix" ? 1 : a.localeCompare(b, "es")));
-    const skus = [...new Set([...(PC.SKUS || []), ...W.map((r) => r.sku)])];
+    const skus = [...new Set([...(PC.SKUS || []), ...W.map((r) => r.sku)])].filter(enComparativo);
 
     // Por SKU × marca: promedio del precio efectivo (oferta si hay, si no regular), entre tiendas
     // Precio atípico (con 3+ tiendas): más de 3 veces o menos de un tercio de la mediana del SKU
@@ -53,7 +57,7 @@
       return { sku, cells, best: allAvg.length > 1 ? Math.min(...allAvg) : null, brecha: afix && afix.avg != null && minComp != null ? (afix.avg - minComp) / minComp : null };
     }).filter((r) => r.cells.some((c) => c.n || c.na));
 
-    const promos = W.filter((r) => r.promo_tipo || r.precio_promo != null || (r.comentario && /\d\s*x\s*\d|%|promo|oferta|regalo/i.test(r.comentario)))
+    const promos = W.filter((r) => enComparativo(r.sku)).filter((r) => r.promo_tipo || r.precio_promo != null || (r.comentario && /\d\s*x\s*\d|%|promo|oferta|regalo/i.test(r.comentario)))
       .sort((a, b) => a.marcaN.localeCompare(b.marcaN, "es") || a.sku.localeCompare(b.sku, "es"));
 
     const visitas = Object.values(R.filter((r) => r.wk === st.wk).reduce((acc, r) => {
@@ -251,7 +255,7 @@
     const wks = [...new Set(R.map((r) => r.wk))].sort().slice(-8);
     if (wks.length < 1) return "";
     const marcasE = [...new Set(R.map((r) => r.marcaN))].sort((a, b) => (a === "Afix" ? -1 : b === "Afix" ? 1 : a.localeCompare(b, "es")));
-    const skus = [...new Set([...(PC.SKUS || []), ...R.map((r) => r.sku)])].filter((k) => R.some((r) => r.sku === k && r.disponible !== false));
+    const skus = [...new Set([...(PC.SKUS || []), ...R.map((r) => r.sku)])].filter((k) => enComparativo(k) && R.some((r) => r.sku === k && r.disponible !== false));
     const avgOf = (wk, sku, mk) => { const xs = R.filter((r) => r.wk === wk && r.sku === sku && r.marcaN === mk && r.disponible !== false && (!st.tienda || r.tienda === st.tienda)).map(eff).filter((v) => v != null); if (!xs.length) return null; const md = median(xs); const ok = xs.length >= 3 ? xs.filter((v) => v / md <= 3 && v / md >= 1 / 3) : xs; return ok.reduce((a, b) => a + b, 0) / ok.length; };
     const lbl = (wk) => { const s = D(wk), sun = new Date(s); sun.setDate(s.getDate() + 6); return `${sun.getDate()} ${MES[sun.getMonth()]}`; };
     return `<div class="card panel"><div class="panel-head"><h3>Evolución de precios por fin de semana</h3><span class="muted">Precio efectivo promedio${st.tienda ? " en " + esc(st.tienda) : " entre tiendas"} · sin precios atípicos · últimos ${wks.length} fines de semana</span></div>

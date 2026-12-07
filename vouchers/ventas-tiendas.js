@@ -87,6 +87,7 @@
         a: av.map((h) => num(row[h.col])),
       });
     }
+    if (filas.some((f) => f.cod)) filas.splice(0, filas.length, ...filas.filter(comparable));
     if (!filas.length) throw new Error(`La hoja "${hoja}" no tiene filas de tienda y SKU.`);
 
     // Mes incompleto: el último mes si vende < 60% de la mediana de los demás
@@ -171,12 +172,16 @@
     throw new Error(errs[0] || "No encontré una hoja con columnas 'Tienda' y 'SKU', ni el reporte diario de Sodimac (Date, Item ID, ID Local, Cantidad).");
   }
 
+  // Solo se comparan productos que existen en ambas marcas; CPVC y Heavy quedan fuera (config.VENTAS.EXCLUIR)
+  const EXCL = new RegExp((CFG.VENTAS && CFG.VENTAS.EXCLUIR) || "cpvc|heavy", "i");
+  const comparable = (f) => !!String(f.cod || "").trim() && !EXCL.test(f.d);
+
   // ---------- Datos compartidos ----------
   let cargas = [], loaded = false, loading = false, err = "";
   const listeners = new Set();
   async function reload() {
     loading = true; err = ""; listeners.forEach((f) => f());
-    try { cargas = (await API.listVentasCargas()).sort((a, b) => String(b.corte || "").localeCompare(String(a.corte || "")) || String(b.created_at).localeCompare(String(a.created_at))); loaded = true; } catch (e) { err = "No se pudieron leer las ventas: " + e.message; }
+    try { cargas = (await API.listVentasCargas()).map((c) => ({ ...c, datos: { ...c.datos, filas: c.datos.filas.filter(comparable) } })).sort((a, b) => String(b.corte || "").localeCompare(String(a.corte || "")) || String(b.created_at).localeCompare(String(a.created_at))); loaded = true; } catch (e) { err = "No se pudieron leer las ventas: " + e.message; }
     loading = false; listeners.forEach((f) => f());
   }
   const ensure = () => (!loaded && !loading ? reload() : Promise.resolve());
@@ -675,7 +680,7 @@
         </tbody></table></div>
       </details>
 
-      <p class="small muted" style="margin:6px 4px 20px">Fuente: Excel de venta Sodimac (${esc(C.archivo)}${C.datos.base_archivo ? `; historial ${O}: ${esc(C.datos.base_archivo)}` : ""}${C.datos.base_oatey ? `; venta mensual ${O}: ${esc(C.datos.base_oatey.archivo)}` : ""}). ${O}: venta mensual por SKU; ${X}: avance del producto equivalente al corte. Participación = ${X} ÷ (${X} + ${O} ${C.datos.base_oatey ? "venta mensual" : "mes promedio de los meses completos"}). Proyección = avance × días del mes ÷ día de corte. Soles = unidades × precio de góndola mediano relevado por las promotoras (últimos 60 días). Meta configurable en config.js.</p>`;
+      <p class="small muted" style="margin:6px 4px 20px">Fuente: Excel de venta Sodimac (${esc(C.archivo)}${C.datos.base_archivo ? `; historial ${O}: ${esc(C.datos.base_archivo)}` : ""}${C.datos.base_oatey ? `; venta mensual ${O}: ${esc(C.datos.base_oatey.archivo)}` : ""}). ${O}: venta mensual por SKU; ${X}: avance del producto equivalente al corte. Participación = ${X} ÷ (${X} + ${O} ${C.datos.base_oatey ? "venta mensual" : "mes promedio de los meses completos"}). Proyección = avance × días del mes ÷ día de corte. Soles = unidades × precio de góndola mediano relevado por las promotoras (últimos 60 días). Solo se comparan los productos que existen en ambas marcas; no incluye CPVC ni Heavy. Meta configurable en config.js.</p>`;
 
     const $ = (id) => el.querySelector("#" + id);
     bindMatriz(A);

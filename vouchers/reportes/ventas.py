@@ -10,11 +10,14 @@ esc = lambda s: html.escape(str(s if s is not None else ""))
 MES_L = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
 MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 META = 0.20
+EXCLUIR = "cpvc|heavy"
 CFG_TIENDAS = []
 
 
 def load_config(js_text, tiendas):
-    global META, CFG_TIENDAS
+    global META, CFG_TIENDAS, EXCLUIR
+    x = re.search(r'EXCLUIR:\s*"([^"]+)"', js_text or "")
+    if x: EXCLUIR = x.group(1)
     m = re.search(r"META_PARTICIPACION:\s*([0-9.]+)", js_text or "")
     if m: META = float(m.group(1))
     CFG_TIENDAS = [nrm(t) for t in tiendas]
@@ -71,7 +74,8 @@ def _carga_share(c):
 
 
 def compute(data):
-    cargas = data.get("ventas") or []
+    # Solo productos que existen en ambas marcas; CPVC y Heavy quedan fuera (config.VENTAS.EXCLUIR)
+    cargas = [{**c, "datos": {**c["datos"], "filas": [f for f in c["datos"]["filas"] if str(f.get("cod") or "").strip() and not re.search(EXCLUIR, f["d"], re.I)]}} for c in data.get("ventas") or []]
     if not cargas: return None
     C = cargas[0]; D = C["datos"]; afx = D.get("avance") or []
     if not afx: return None
@@ -242,7 +246,7 @@ def render_page(v, foot):
         <div class="card sec"><h3>¿Cuánto vale la brecha? <span>{esc(O)}: mes promedio · {esc(X)}: {"mes cerrado" if v["cerrado"] else "proyección" if v["fac"] else "a la fecha"} · precios de góndola relevados</span></h3>
           <table><thead><tr><th>Producto</th><th class="n">{esc(O)} u./mes</th><th class="n">{esc(X)} u.</th><th class="n">Particip.</th><th class="n">{esc(O)} S/</th><th class="n">{esc(X)} S/</th><th class="n">Brecha a meta</th></tr></thead><tbody>{srow}</tbody></table></div>
         <div class="card sec"><h3>Prioridades {esc(X)} vs. {esc(O)} para la semana</h3><div class="acts4">{acts}</div></div>
-        <p class="mut xs" style="margin-top:5px">Fuente: Excel Sodimac ({esc(v['archivo'])}). Participación = {esc(X)} ÷ ({esc(X)} + {esc(O)} mes promedio). Proyección = avance × días del mes ÷ día de corte. Causas = hipótesis.</p>
+        <p class="mut xs" style="margin-top:5px">Fuente: Excel Sodimac ({esc(v['archivo'])}). Participación = {esc(X)} ÷ ({esc(X)} + {esc(O)} mes promedio). Proyección = avance × días del mes ÷ día de corte. Solo productos que existen en ambas marcas, sin CPVC ni Heavy. Causas = hipótesis.</p>
       </div>{foot}
     </div>"""
 

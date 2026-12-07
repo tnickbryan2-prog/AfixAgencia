@@ -58,6 +58,7 @@ window.APP_CONFIG = {
 
   // Análisis tiendas (Afix vs. Oatey en Sodimac)
   VENTAS: {
+    EXCLUIR: "cpvc|heavy",       // productos que no entran al comparativo Afix vs. Oatey (el resto debe existir en ambas marcas)
     META_PARTICIPACION: 0.20,   // participación objetivo de Afix: Afix ÷ (Afix + Oatey)
   },
 
