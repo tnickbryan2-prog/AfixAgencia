@@ -9,7 +9,7 @@ from statistics import median
 esc = lambda s: html.escape(str(s if s is not None else ""))
 MES_L = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
 MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-META = 0.20
+META = 0.25  # Afix ÷ Oatey
 EXCLUIR = "cpvc|heavy"
 CFG_TIENDAS = []
 
@@ -61,7 +61,7 @@ def factor(corte, anio, mes_i):
     return None
 
 
-def _share(a, o): return a / (a + o) if a is not None and (a + o) > 0 else None
+def _share(a, o): return a / o if a is not None and o > 0 else None  # Afix ÷ Oatey
 
 
 def _carga_share(c):
@@ -87,7 +87,7 @@ def compute(data):
     full = [k for k, m in enumerate(D["meses"]) if not m.get("parcial")]
     corte = C.get("corte") or D.get("corte"); LA = len(afx) - 1; PA = LA - 1
     fac = factor(corte, D["anio"], afx[LA]["i"])
-    tgt = META / (1 - META)
+    tgt = META
     # Mes previo con venta parcial ("dias"): se lleva a mes completo y el crecimiento se mide por día
     dias = afx[PA].get("dias") if PA >= 0 else None
     k_prev = calendar.monthrange(D["anio"], afx[PA]["i"] + 1)[1] / dias if dias else 1
@@ -152,8 +152,8 @@ def compute(data):
 def summary_text(v):
     if not v: return "AFIX VS OATEY: no hay cargas del Excel de ventas (pestaña Precios)."
     t = v["tot"]; L = [f"AFIX VS OATEY (Excel {v['archivo']}, corte {fdc(v['corte'])}, meta {pct1(v['meta'])})"]
-    L.append(f"Participación {v['propia']} {v['mes']}: {pct1(t['share'])} ({'mes cerrado' if v['cerrado'] else 'proyección' if v['fac'] else 'a la fecha'}) | {v['mes_prev']}: {pct1(t['share_prev'])} | {v['propia']} {fmt(t['a'])} u. a la fecha, proyección {fmt(t['ap'])} | {v['base']} {fmt(t['o'])} u./mes")
-    if v["prev"]: L.append(f"Semana anterior (corte {fdc(v['prev']['corte'])}): participación {pct1(v['prev']['share'])}, {v['propia']} {fmt(v['prev']['a'])} u.")
+    L.append(f"{v['propia']} ÷ {v['base']} {v['mes']}: {pct1(t['share'])} ({'mes cerrado' if v['cerrado'] else 'proyección' if v['fac'] else 'a la fecha'}) | {v['mes_prev']}: {pct1(t['share_prev'])} | {v['propia']} {fmt(t['a'])} u. a la fecha, proyección {fmt(t['ap'])} | {v['base']} {fmt(t['o'])} u./mes")
+    if v["prev"]: L.append(f"Semana anterior (corte {fdc(v['prev']['corte'])}): Afix ÷ Oatey {pct1(v['prev']['share'])}, {v['propia']} {fmt(v['prev']['a'])} u.")
     L.append(("Meta cumplida: " + fmt(-t['gapU']) + " u./mes sobre la meta" if t['gapU'] <= 0 else f"Brecha a meta: {fmt(t['gapU'])} u./mes ({money(t['gapS'])})") + f" | tiendas en meta {v['en_meta']}/{len(v['tiendas'])}")
     L.append(f"Activación: {pct1(v['act']['share'])} ({v['act']['n']} tiendas) vs sin activación {pct1(v['ctrl']['share'])} ({v['ctrl']['n']})")
     L.append("Tiendas: " + ", ".join(f"{short_t(x['k'])} {pct1(x['share'])} [{x['cuad']}]" for x in v["tiendas"]))
@@ -216,7 +216,7 @@ def render_page(v, foot):
         return ""
     t = v["tot"]; X, O = v["propia"], v["base"]; meta = v["meta"]
     wk = v["prev"]
-    tit = f'{X} {"cerró" if v["cerrado"] else "proyecta cerrar" if v["fac"] else "lleva"} {v["mes"].lower()} con <span>{pct1(t["share"])}</span> de participación frente a {O}' + (f' y {"crece" if t["grow"] >= 0 else "cae"} {pctg(t["grow"])} {"por día " if v["por_dia"] else ""}vs. {v["mes_prev"].lower()}' if t["grow"] is not None else "") + "."
+    tit = f'{X} {"cerró" if v["cerrado"] else "proyecta cerrar" if v["fac"] else "lleva"} {v["mes"].lower()} con el <span>{pct1(t["share"])}</span> de la venta de {O}' + (f' y {"crece" if t["grow"] >= 0 else "cae"} {pctg(t["grow"])} {"por día " if v["por_dia"] else ""}vs. {v["mes_prev"].lower()}' if t["grow"] is not None else "") + "."
     k1 = f'Meta {round(meta*100)}% · ' + (f'{(t["share"]-wk["share"])*100:+.1f} pp frente al corte anterior'.replace(".", ",") if wk and wk["mismo_mes"] and wk["share"] is not None else f'{v["mes_prev"]}: {pct1(t["share_prev"])}')
     k2 = ("mes cerrado" if v["cerrado"] else f'proyección · {fmt(t["a"])} u. a la fecha' if v["fac"] else "a la fecha") + (f' · +{fmt(t["a"]-wk["a"])} u. desde el {fdc(wk["corte"])}' if wk and wk["mismo_mes"] else "")
     gap_v = "Cumplida" if t["gapU"] <= 0 else (money(t["gapS"]) if t["gapS"] is not None else fmt(t["gapU"]) + " u.")
@@ -230,23 +230,23 @@ def render_page(v, foot):
     return f"""
     <div class="page"><div class="hdr sm"><div class="row"><div class="mark">A</div><div><h2>{esc(X)} vs. {esc(O)} en Sodimac</h2><p>Venta Sodimac por tienda y producto · corte {esc(fdc(v["corte"]))}</p></div></div></div>
       <div class="body">
-        <div class="vx"><div class="k">Participación de mercado · {esc(X)} ÷ ({esc(X)} + {esc(O)})</div><h2>{tit}</h2>
+        <div class="vx"><div class="k">Venta en unidades · {esc(X)} ÷ {esc(O)}</div><h2>{tit}</h2>
           <div class="g">
-            <div class="c"><div class="l"><i class="dot {_sem(t['share'], meta)}"></i>Participación {esc(X)}</div><div class="v">{pct1(t['share'])}</div><div class="s">{k1}</div></div>
+            <div class="c"><div class="l"><i class="dot {_sem(t['share'], meta)}"></i>{esc(X)} ÷ {esc(O)}</div><div class="v">{pct1(t['share'])}</div><div class="s">{k1}</div></div>
             <div class="c"><div class="l"><i class="dot {'ok' if (t['grow'] or 0) >= 0 else 'bad'}"></i>{esc(X)} {esc(v['mes'].lower())}</div><div class="v">{fmt(t['ap'])} u.</div><div class="s">{k2}</div></div>
             <div class="c"><div class="l"><i class="dot {'ok' if t['gapU'] <= 0 else 'bad'}"></i>Brecha a la meta</div><div class="v">{gap_v}</div><div class="s">{gap_s}</div></div>
             <div class="c"><div class="l"><i class="dot {'ok' if v['en_meta'] >= len(v['tiendas'])/2 else 'warn' if v['en_meta'] else 'bad'}"></i>Tiendas en meta</div><div class="v">{v['en_meta']}<small style="font-size:11px;opacity:.7"> / {len(v['tiendas'])}</small></div><div class="s">{esc(O)} {fmt(t['o'])} u./mes{(' · ' + money(t['oS'])) if t['oS'] is not None else ''}</div></div>
           </div></div>
         <div class="grid2 sec">
           <div class="card"><h3>Matriz de prioridades por tienda <span>● con activación</span></h3>{scatter(v)}</div>
-          <div class="card"><h3>Participación por tienda <span>línea roja = meta {round(meta*100)}%</span></h3><div class="rk">{rk}</div>
+          <div class="card"><h3>{esc(X)} ÷ {esc(O)} por tienda <span>línea roja = meta {round(meta*100)}%</span></h3><div class="rk">{rk}</div>
             <div class="legend"><span><i style="background:#1f8a4c"></i>En meta</span><span><i style="background:#e0a21b"></i>Cerca</span><span><i style="background:#c93f3f"></i>Lejos</span></div>
             <p class="xs mut" style="margin:8px 0 0">Con activación ({A['n']}): <b>{pct1(A['share'])}</b> · sin activación ({Cc['n']}): <b>{pct1(Cc['share'])}</b>.</p></div>
         </div>
         <div class="card sec"><h3>¿Cuánto vale la brecha? <span>{esc(O)}: mes promedio · {esc(X)}: {"mes cerrado" if v["cerrado"] else "proyección" if v["fac"] else "a la fecha"} · precios de góndola relevados</span></h3>
-          <table><thead><tr><th>Producto</th><th class="n">{esc(O)} u./mes</th><th class="n">{esc(X)} u.</th><th class="n">Particip.</th><th class="n">{esc(O)} S/</th><th class="n">{esc(X)} S/</th><th class="n">Brecha a meta</th></tr></thead><tbody>{srow}</tbody></table></div>
+          <table><thead><tr><th>Producto</th><th class="n">{esc(O)} u./mes</th><th class="n">{esc(X)} u.</th><th class="n">{esc(X)} ÷ {esc(O)}</th><th class="n">{esc(O)} S/</th><th class="n">{esc(X)} S/</th><th class="n">Brecha a meta</th></tr></thead><tbody>{srow}</tbody></table></div>
         <div class="card sec"><h3>Prioridades {esc(X)} vs. {esc(O)} para la semana</h3><div class="acts4">{acts}</div></div>
-        <p class="mut xs" style="margin-top:5px">Fuente: Excel Sodimac ({esc(v['archivo'])}). Participación = {esc(X)} ÷ ({esc(X)} + {esc(O)} mes promedio). Proyección = avance × días del mes ÷ día de corte. Solo productos que existen en ambas marcas, sin CPVC ni Heavy. Causas = hipótesis.</p>
+        <p class="mut xs" style="margin-top:5px">Fuente: Excel Sodimac ({esc(v['archivo'])}). Porcentaje = unidades {esc(X)} ÷ venta mensual {esc(O)}. Proyección = avance × días del mes ÷ día de corte. Solo productos que existen en ambas marcas, sin CPVC ni Heavy. Causas = hipótesis.</p>
       </div>{foot}
     </div>"""
 
@@ -258,7 +258,7 @@ def render_email_section(v, sec, tbl, th, td, bar):
     col = lambda s: {"ok": "#1f8a4c", "warn": "#d99a1e", "bad": "#c93f3f"}[_sem(s, meta)]
     head = (f'<div style="background:#3d0d55;color:#fff;border-radius:10px;padding:14px 16px;margin-bottom:10px">'
             f'<div style="font-size:11px;opacity:.75;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Corte {esc(fdc(v["corte"]))} · meta {round(meta*100)}%</div>'
-            f'<div style="font-size:18px;font-weight:800;margin-top:4px">{esc(X)} {"cerró con" if v["cerrado"] else "proyecta" if v["fac"] else "lleva"} <span style="color:#ffd166">{pct1(t["share"])}</span> de participación en {esc(v["mes"].lower())}'
+            f'<div style="font-size:18px;font-weight:800;margin-top:4px">{esc(X)} {"cerró con" if v["cerrado"] else "proyecta" if v["fac"] else "lleva"} <span style="color:#ffd166">{pct1(t["share"])}</span> de la venta de {esc(O)} en {esc(v["mes"].lower())}'
             + (f' ({pctg(t["grow"])} {"por día " if v["por_dia"] else ""}vs. {esc(v["mes_prev"].lower())})' if t["grow"] is not None else "") + "</div>"
             f'<div style="font-size:12.5px;opacity:.85;margin-top:4px">{esc(X)} {fmt(t["ap"])} u. · {esc(O)} {fmt(t["o"])} u./mes · brecha a meta {"cumplida" if t["gapU"] <= 0 else (money(t["gapS"]) if t["gapS"] is not None else fmt(t["gapU"]) + " u.")} · tiendas en meta {v["en_meta"]}/{len(v["tiendas"])}</div></div>')
     mx = max([meta * 1.4] + [x["share"] or 0 for x in v["tiendas"]])
@@ -266,5 +266,5 @@ def render_email_section(v, sec, tbl, th, td, bar):
                    + f'<td style="padding:5px 8px;border-bottom:1px solid #f0ecf3">{bar((x["share"] or 0) / mx, col(x["share"]))}</td>'
                    + td(f'<b style="color:{col(x["share"])}">{pct1(x["share"])}</b>', "text-align:right;width:60px") + td(esc(x["cuad"]), "font-size:11px;color:#6b6274;width:80px") + "</tr>" for x in v["tiendas"])
     acts = "".join(f'<tr><td style="padding:6px 0;font-size:13px"><b>{i+1}. {esc(a["t"])}</b><br><span style="font-size:12px;color:#6b6274">{esc(a["d"])} · <b style="color:#74119e">{esc(a["r"])}</b></span></td></tr>' for i, a in enumerate(v["acc"]))
-    return sec(f"{esc(X)} vs. {esc(O)} en Sodimac", head + tbl("<tr>" + th("Tienda") + th(f"Participación {esc(X)} (● activación)") + th("", "right") + th("Cuadrante") + "</tr>", rows)
+    return sec(f"{esc(X)} vs. {esc(O)} en Sodimac", head + tbl("<tr>" + th("Tienda") + th(f"{esc(X)} ÷ {esc(O)} (● activación)") + th("", "right") + th("Cuadrante") + "</tr>", rows)
                + f'<div style="font-size:13px;font-weight:800;margin:12px 0 4px">Prioridades de la semana</div><table role="presentation" width="100%">{acts}</table>')
