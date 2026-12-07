@@ -600,6 +600,9 @@
       ? `${X} ${A.cerrado ? "cerró" : A.fac ? "proyecta cerrar" : "lleva"} ${mesAv.toLowerCase()} con <span>${pct1(T.share)}</span> de participación frente a ${O}${T.aGrow != null ? ` y ${T.aGrow >= 0 ? "crece" : "cae"} ${pct(T.aGrow)} ${A.porDia ? "por día " : ""}vs. ${A.afx[A.PA].lbl.toLowerCase()}` : ""}.`
       : `Sin datos de ${X} en esta carga.`;
     const ac = acciones(A);
+    // Participación en soles: solo productos con precio relevado de ambas marcas
+    const cp = A.tiendas.flatMap((t) => t.filas).filter((f) => f.pA != null && f.pO != null), sA = sum(cp.map((f) => f.aS)), sO = sum(cp.map((f) => f.oS));
+    const shareS = sA + sO > 0 ? sA / (sA + sO) : null, nSku = new Set(cp.map((f) => f.sku)).size;
     const wk = A.prev;
 
     el.innerHTML = `
@@ -612,7 +615,7 @@
         </div>
         ${!A.corte ? `<div class="exec-warn">Falta la fecha de corte de esta carga: la participación se calcula con el avance a la fecha (sin proyectar). Agrégala en Precios → historial de cargas.</div>` : ""}
         <div class="exec-kpis">
-          <div class="xk"><div class="xk-l"><i class="sem ${semCls(T.share)}"></i>Participación ${X}</div><div class="xk-v">${pct1(T.share)}</div><div class="xk-s">Meta ${Math.round(META * 100)}% · ${wk && wk.mismoMes ? `${pp(T.share - wk.share)} vs. proyección al ${fdc(wk.corte).replace(/ \d{4}$/, "")}` : T.sharePrev != null ? `${A.afx[A.PA].lbl}: ${pct1(T.sharePrev)}` : ""}</div></div>
+          <div class="xk"><div class="xk-l"><i class="sem ${semCls(T.share)}"></i>Participación ${X} vs. ${O}</div><div class="xk-duo"><div><div class="xk-v">${pct1(T.share)}</div><div class="xk-u">en unidades</div></div><div><div class="xk-v">${pct1(shareS)}</div><div class="xk-u" title="Unidades × precio de góndola relevado; ${nSku} de ${A.skus.length} productos tienen precio de ambas marcas">en soles</div></div></div><div class="xk-s">Meta ${Math.round(META * 100)}% en unidades · ${wk && wk.mismoMes ? `${pp(T.share - wk.share)} vs. proyección al ${fdc(wk.corte).replace(/ \d{4}$/, "")}` : T.sharePrev != null ? `${A.afx[A.PA].lbl}: ${pct1(T.sharePrev)}` : ""}</div></div>
           <div class="xk"><div class="xk-l"><i class="sem ${T.aGrow == null ? "neu" : T.aGrow >= 0 ? "ok" : "bad"}"></i>${X} ${mesAv.toLowerCase()}</div><div class="xk-v">${fmt(A.fac ? T.aProj : T.aLast)}<small> u.</small></div><div class="xk-s">${A.cerrado ? "mes cerrado" : A.fac ? `proyección · ${fmt(T.aLast)} u. a la fecha` : "a la fecha"}${wk && wk.mismoMes ? ` · +${fmt(T.aLast - wk.aLast)} u. desde el ${fdc(wk.corte).replace(/ \d{4}$/, "")}` : ""}</div></div>
           <div class="xk"><div class="xk-l"><i class="sem ${T.gapU <= 0 ? "ok" : "bad"}"></i>Brecha a la meta</div><div class="xk-v">${T.gapU <= 0 ? "Cumplida" : T.gapS != null ? money(T.gapS) : fmt(T.gapU) + "<small> u.</small>"}</div><div class="xk-s">${T.gapU <= 0 ? `${fmt(-T.gapU)} u./mes sobre la meta` : `${fmt(T.gapU)} u./mes por capturar`}${T.gapS != null && T.conPrecio < 0.99 ? ` · precio en ${Math.round(T.conPrecio * 100)}% de SKUs` : ""}</div></div>
           <div class="xk"><div class="xk-l"><i class="sem ${enMeta >= A.tiendas.length / 2 ? "ok" : enMeta ? "warn" : "bad"}"></i>Tiendas en meta</div><div class="xk-v">${enMeta}<small> / ${A.tiendas.length}</small></div><div class="xk-s">${O} vende ${fmt(T.oProm)} u./mes${T.oS != null ? ` (${money(T.oS)})` : ""}</div></div>
