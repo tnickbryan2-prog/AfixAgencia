@@ -136,7 +136,19 @@
       return o;
     });
     const filas = B.filas.map((f) => ({ ...f, a: ms.map((i) => (usa(i) ? q[f.ct + "|" + String(f.cod).toUpperCase() + "|" + i] || 0 : f.a[BA.findIndex((a) => a.i === i)] || 0)) }));
-    return { meses: B.meses.map((m) => ({ ...m, head: "Historial de " + (B.base_archivo || base.archivo) })), avance, filas, hoja: raw.hoja, ordenRaro: false, raw, anio, baseArchivo: B.base_archivo || base.archivo };
+    return { meses: B.meses.map((m) => ({ ...m, head: B.base_oatey ? B.base_oatey.archivo : "Historial de " + (B.base_archivo || base.archivo) })), avance, filas, hoja: raw.hoja, ordenRaro: false, raw, anio, fija: B.base_oatey, mesesHist: B.meses_hist, baseArchivo: B.base_archivo || base.archivo };
+  }
+
+  // Base fija: la venta mensual de Oatey que definió Marketing se usa para comparar todos los meses.
+  // Las cargas nuevas la heredan de la última; los meses que traiga el Excel quedan en "mh" solo como historial.
+  function baseFija(p) {
+    const B = cargas[0] && cargas[0].datos;
+    if (!B || !B.base_oatey) return p;
+    const key = (f) => f.ct + "|" + String(f.cod).toUpperCase(), o = {};
+    B.filas.forEach((f) => (o[key(f)] = f.m[0]));
+    const falta = p.filas.filter((f) => o[key(f)] == null);
+    if (falta.length) throw new Error(`${falta.length} filas no tienen venta mensual de Oatey definida (por ejemplo, ${falta[0].d} en ${falta[0].t}).`);
+    return { ...p, anio: B.anio, meses: B.meses.map((m) => ({ ...m, head: B.base_oatey.archivo })), filas: p.filas.map((f) => ({ ...f, mh: f.m, m: [o[key(f)]] })), mesesHist: p.meses.map(({ i, lbl, parcial }) => ({ i, lbl, parcial })), fija: B.base_oatey };
   }
 
   async function parseFile(file) {
@@ -147,7 +159,7 @@
       try {
         const aoa = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
         const p = parseSheet(aoa, name);
-        if (p) return p;
+        if (p) { await ensure(); return baseFija(p); }
         const d = readDaily(aoa, name);
         if (d) {
           await ensure();
@@ -263,8 +275,8 @@
     const { p, file, anio, corte } = preview;
     const first = p.meses[0], last = p.meses[p.meses.length - 1];
     const av = p.avance[p.avance.length - 1];
-    const periodo = p.raw ? `${av.lbl}${+corte.slice(5, 7) - 1 === av.i && +corte.slice(8) === diasMes(anio, av.i) ? " cerrado" : " a la fecha"} · Afix ${anio}` : `${first.lbl}–${last.lbl}${last.parcial ? " (parcial)" : ""} ${anio}`;
-    const datos = { v: 1, anio, corte, hoja: p.hoja, marcas: { base: "Oatey", propia: "Afix" }, meses: p.meses.map(({ i, lbl, parcial }) => ({ i, lbl, parcial })), avance: p.avance, filas: p.filas, ...(p.raw ? { base_archivo: p.baseArchivo } : {}) };
+    const periodo = p.raw || p.fija ? `${av.lbl}${+corte.slice(5, 7) - 1 === av.i && +corte.slice(8) === diasMes(anio, av.i) ? " cerrado" : " a la fecha"} · Afix ${anio}` : `${first.lbl}–${last.lbl}${last.parcial ? " (parcial)" : ""} ${anio}`;
+    const datos = { v: 1, anio, corte, hoja: p.hoja, marcas: { base: "Oatey", propia: "Afix" }, meses: p.meses.map(({ i, lbl, parcial }) => ({ i, lbl, parcial })), avance: p.avance, filas: p.filas, ...(p.raw ? { base_archivo: p.baseArchivo } : {}), ...(p.fija ? { base_oatey: p.fija, meses_hist: p.mesesHist } : {}) };
     saving = true; renderUpload();
     try {
       await API.addVentasCarga({ archivo: file, anio, periodo, corte, filas: p.filas.length, datos });
@@ -608,7 +620,7 @@
         ${A.nA && T.share != null ? `<div class="exec-cmp">
           <div class="cmp-h"><span><b>${X}</b> ${fmt(T.aProj)} u.${T.aS != null ? ` · ${money(T.aS)}` : ""}</span><span>${T.oS != null ? `${money(T.oS)} · ` : ""}${fmt(T.oProm)} u. <b>${O}</b></span></div>
           <div class="cmp-bar"><div style="width:${T.share * 100}%"></div><i style="left:${META * 100}%" title="Meta ${Math.round(META * 100)}%"></i></div>
-          <div class="cmp-f">Por cada 100 unidades, ${Math.round(T.share * 100)} son ${X}. ${X}: ${mesAv.toLowerCase()} ${A.cerrado ? "cerrado" : A.fac ? "proyectado" : "a la fecha"}; ${O}: promedio mensual ${A.full.length ? `${A.meses[A.full[0]].lbl.toLowerCase()}–${A.meses[A.lastFull].lbl.toLowerCase()}` : ""} del historial.${A.porDia ? ` ${A.afx[A.PA].lbl} solo tiene ${A.afx[A.PA].dias} días de venta, por eso se compara por día.` : ""}</div>
+          <div class="cmp-f">Por cada 100 unidades, ${Math.round(T.share * 100)} son ${X}. ${X}: ${mesAv.toLowerCase()} ${A.cerrado ? "cerrado" : A.fac ? "proyectado" : "a la fecha"}; ${O}: ${C.datos.base_oatey ? "venta mensual fija, la misma para todos los meses" : `promedio mensual ${A.full.length ? `${A.meses[A.full[0]].lbl.toLowerCase()}–${A.meses[A.lastFull].lbl.toLowerCase()}` : ""} del historial`}.${A.porDia ? ` ${A.afx[A.PA].lbl} solo tiene ${A.afx[A.PA].dias} días de venta, por eso se compara por día.` : ""}</div>
         </div>` : ""}
         ${ac.length ? `<div class="exec-acts"><div class="exec-acts-h">Prioridades de la semana</div><div class="acts">${ac.map((a, i) => `<div class="act"><span class="act-n">${i + 1}</span><div><b>${esc(a.t)}</b><p>${esc(a.d)}</p><span class="act-r">${esc(a.r)}</span></div></div>`).join("")}</div></div>` : ""}
       </div>
@@ -660,7 +672,7 @@
         </tbody></table></div>
       </details>
 
-      <p class="small muted" style="margin:6px 4px 20px">Fuente: Excel de venta Sodimac (${esc(C.archivo)}${C.datos.base_archivo ? `; historial ${O}: ${esc(C.datos.base_archivo)}` : ""}). ${O}: venta mensual por SKU; ${X}: avance del producto equivalente al corte. Participación = ${X} ÷ (${X} + ${O} mes promedio de los meses completos). Proyección = avance × días del mes ÷ día de corte. Soles = unidades × precio de góndola mediano relevado por las promotoras (últimos 60 días). Meta configurable en config.js.</p>`;
+      <p class="small muted" style="margin:6px 4px 20px">Fuente: Excel de venta Sodimac (${esc(C.archivo)}${C.datos.base_archivo ? `; historial ${O}: ${esc(C.datos.base_archivo)}` : ""}${C.datos.base_oatey ? `; venta mensual ${O}: ${esc(C.datos.base_oatey.archivo)}` : ""}). ${O}: venta mensual por SKU; ${X}: avance del producto equivalente al corte. Participación = ${X} ÷ (${X} + ${O} ${C.datos.base_oatey ? "venta mensual" : "mes promedio de los meses completos"}). Proyección = avance × días del mes ÷ día de corte. Soles = unidades × precio de góndola mediano relevado por las promotoras (últimos 60 días). Meta configurable en config.js.</p>`;
 
     const $ = (id) => el.querySelector("#" + id);
     bindMatriz(A);
