@@ -455,6 +455,18 @@ a.btn { text-decoration: none; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .duo-c { background: #faf8fb; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
 .duo-l { font-size: 12.5px; font-weight: 700; color: var(--muted); } .duo-v { font-size: 34px; font-weight: 800; letter-spacing: -.6px; } .duo-s { font-size: 12.5px; color: var(--muted); }
+.exec-cmp { margin-top: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 12px 14px; }
+.cmp-h { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.cmp-bar { position: relative; height: 16px; border-radius: 8px; background: rgba(255,255,255,.28); margin: 8px 0; } .cmp-bar > div { height: 100%; background: #ffd166; border-radius: 8px 0 0 8px; }
+.cmp-bar > i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; } .cmp-f { font-size: 12px; opacity: .8; }
+.dot { cursor: pointer; outline: none; } .dot.on .pt, .dot:focus-visible .pt { r: 9px; stroke: #ffd166; stroke-width: 3; }
+.stip { position: fixed; left: 0; top: 0; z-index: 60; width: 340px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(29,20,36,.22); padding: 14px; font-size: 12.5px; line-height: 1.4; pointer-events: none; visibility: hidden; }
+.stip.on { visibility: visible; } .stip p { margin: 8px 0 0; } .stip ul { margin: 6px 0 0; padding-left: 16px; } .stip li { margin-bottom: 3px; }
+.stip-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.stip-k { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; margin-top: 10px; } .stip-k > div { background: #faf8fb; border-radius: 9px; padding: 6px 7px; }
+.stip-k span, .stip-k em { display: block; font-size: 10.5px; color: var(--muted); font-style: normal; } .stip-k b { font-size: 14px; white-space: nowrap; }
+.stip-a { background: var(--purple-soft); border-radius: 9px; padding: 8px 10px; } .stip-n { margin-top: 8px; font-size: 11px; color: var(--muted); }
+@media print { .stip { display: none; } }
 details.det > summary { cursor: pointer; font-weight: 800; font-size: 15px; list-style: none; display: flex; justify-content: space-between; }
 details.det > summary::after { content: "Ver detalle ▾"; font-size: 12.5px; color: var(--purple); font-weight: 700; }
 details.det[open] > summary { margin-bottom: 12px; } details.det[open] > summary::after { content: "Ocultar ▴"; }

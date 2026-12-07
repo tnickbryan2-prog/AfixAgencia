@@ -97,6 +97,48 @@
     return { meses, avance: av.map(({ i, lbl }) => ({ i, lbl })), filas, hoja, ordenRaro };
   }
 
+  // Reporte diario de Sodimac (hoja "DATA ORIGEN": Date, Item ID, ID Local, Cantidad…): trae solo Afix.
+  // Se cruza por código de tienda y código Afix con la última carga, que aporta el historial de Oatey.
+  function readDaily(aoa, hoja) {
+    const hr = aoa.slice(0, 15).findIndex((r) => { const n = (r || []).map(nrm); return n.includes("item id") && n.includes("id local") && n.includes("cantidad") && n.includes("date"); });
+    if (hr < 0) return null;
+    const N = aoa[hr].map(nrm), c = (h) => N.indexOf(h), cF = c("date"), cI = c("item id"), cL = c("id local"), cQ = c("cantidad");
+    const iso = (v) => {
+      if (typeof v === "number") return new Date(Math.round((Math.floor(v) - 25569) * 864e5)).toISOString().slice(0, 10);
+      const t = String(v ?? "").trim(), m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+      return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : null;
+    };
+    const rows = aoa.slice(hr + 1).map((r) => ({ f: iso(r[cF]), cod: String(r[cI] ?? "").trim().toUpperCase(), ct: String(r[cL] ?? "").trim(), q: typeof r[cQ] === "number" ? r[cQ] : parseFloat(String(r[cQ] ?? "").replace(",", ".")) || 0 })).filter((r) => r.f && r.cod && r.ct);
+    if (!rows.length) throw new Error(`La hoja "${hoja}" no tiene ventas con fecha.`);
+    return { rows, hoja };
+  }
+
+  const diasMes = (y, i) => new Date(y, i + 1, 0).getDate();
+  function buildDaily(raw, base, corte) {
+    if (!base) throw new Error("Este archivo solo trae la venta Afix. Carga primero el Excel con el historial de Oatey.");
+    const B = base.datos, anio = B.anio, BA = B.avance || [];
+    const rows = raw.rows.filter((r) => r.f <= corte && +r.f.slice(0, 4) === anio);
+    if (!rows.length) throw new Error(`El archivo no tiene ventas de ${anio} hasta el ${fdc(corte)}.`);
+    const codsB = new Set(B.filas.map((f) => f.ct + "|" + String(f.cod).toUpperCase()));
+    const min = raw.rows.reduce((m, r) => (r.f < m ? r.f : m), "9999"), mMin = +min.slice(5, 7) - 1, dMin = +min.slice(8);
+    const mesesArch = [...new Set(rows.map((r) => +r.f.slice(5, 7) - 1))], mMax = +corte.slice(5, 7) - 1;
+    // Un mes que el archivo trae incompleto desde el inicio no reemplaza al que ya estaba cargado
+    const usa = (i) => mesesArch.includes(i) && !(i === mMin && dMin > 1 && BA.some((a) => a.i === i));
+    const ms = [...new Set([...BA.map((a) => a.i), ...mesesArch])].filter((i) => i <= mMax).sort((a, b) => a - b);
+    const q = {}; let hit = 0;
+    rows.forEach((r) => { const k = r.ct + "|" + r.cod; if (!codsB.has(k)) return; hit += 1; const kk = k + "|" + (+r.f.slice(5, 7) - 1); q[kk] = (q[kk] || 0) + r.q; });
+    if (!hit) throw new Error("Ninguna venta del archivo coincide con las tiendas y los códigos Afix de la última carga.");
+    const avance = ms.map((i) => {
+      const b = BA.find((a) => a.i === i);
+      if (!usa(i)) return { ...b };
+      const o = { i, lbl: MES_L[i] };
+      if (i === mMin && dMin > 1) o.dias = diasMes(anio, i) - dMin + 1;
+      return o;
+    });
+    const filas = B.filas.map((f) => ({ ...f, a: ms.map((i) => (usa(i) ? q[f.ct + "|" + String(f.cod).toUpperCase() + "|" + i] || 0 : f.a[BA.findIndex((a) => a.i === i)] || 0)) }));
+    return { meses: B.meses.map((m) => ({ ...m, head: "Historial de " + (B.base_archivo || base.archivo) })), avance, filas, hoja: raw.hoja, ordenRaro: false, raw, anio, baseArchivo: B.base_archivo || base.archivo };
+  }
+
   async function parseFile(file) {
     const X = await loadXLSX();
     const wb = X.read(await file.arrayBuffer(), { type: "array" });
@@ -106,9 +148,15 @@
         const aoa = X.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
         const p = parseSheet(aoa, name);
         if (p) return p;
+        const d = readDaily(aoa, name);
+        if (d) {
+          await ensure();
+          const corte = d.rows.reduce((m, r) => (r.f > m ? r.f : m), "");
+          return { ...buildDaily(d, cargas[0], corte), corte };
+        }
       } catch (e) { errs.push(e.message); }
     }
-    throw new Error(errs[0] || "No encontré una hoja con columnas 'Tienda' y 'SKU'.");
+    throw new Error(errs[0] || "No encontré una hoja con columnas 'Tienda' y 'SKU', ni el reporte diario de Sodimac (Date, Item ID, ID Local, Cantidad).");
   }
 
   // ---------- Datos compartidos ----------
@@ -145,6 +193,7 @@
       const tot = p.meses.map((_, k) => sum(p.filas.map((f) => f.m[k])));
       body = `
         <div class="alert-item info" style="margin-bottom:12px"><b>Vista previa · ${esc(preview.file)}</b><span>Hoja "${esc(p.hoja)}": ${p.filas.length} filas · ${tiendas} tiendas · ${skus} SKUs. Revisa los meses y guarda.</span></div>
+        ${p.raw ? `<div class="alert-item info" style="margin-bottom:12px"><b>Venta Afix del reporte diario</b><span>El historial de Oatey se toma de ${esc(p.baseArchivo)}. Para guardar un mes cerrado, pon como corte su último día.</span></div>` : ""}
         ${p.ordenRaro ? `<div class="alert-item warn" style="margin-bottom:12px"><b>Ojo:</b><span>Las columnas de meses no venían en orden en el Excel; las ordené por calendario.</span></div>` : ""}
         <div class="ind-toolbar" style="margin-bottom:12px">
           <div class="field"><label for="vAnio">Año de los datos</label><input id="vAnio" type="number" min="2020" max="2100" value="${preview.anio}" /></div>
@@ -161,7 +210,7 @@
         </div>`;
     } else {
       body = `
-        <p class="small muted" style="margin:0 0 12px">Sube cada semana el Excel crudo de venta Sodimac (una fila por tienda × SKU): meses Ene, Feb, … = venta Oatey; columnas de avance (Octubre, Noviembre…) = venta Afix. Se guarda en el historial y el análisis de arriba se actualiza con la nueva carga.</p>
+        <p class="small muted" style="margin:0 0 12px">Sube cada semana el Excel crudo de venta Sodimac (una fila por tienda × SKU): meses Ene, Feb, … = venta Oatey; columnas de avance (Octubre, Noviembre…) = venta Afix. También acepta el reporte diario de Sodimac (DATA ORIGEN), que actualiza solo Afix. Se guarda en el historial y el análisis de arriba se actualiza con la nueva carga.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <button class="btn btn-primary" id="vPick">📥 Cargar Excel de ventas por SKU</button>
           <input type="file" id="vFile" accept=".xlsx,.xls,.xlsm,.csv" class="hidden" />
@@ -179,7 +228,11 @@
     if (preview) {
       $("vCancel").onclick = () => { preview = null; renderUpload(); };
       $("vAnio").onchange = (e) => { preview.anio = parseInt(e.target.value, 10) || preview.anio; };
-      $("vCorte").onchange = (e) => { preview.corte = e.target.value || preview.corte; };
+      $("vCorte").onchange = (e) => {
+        const v = e.target.value; if (!v) return;
+        if (preview.p.raw) { try { preview.p = buildDaily(preview.p.raw, cargas[0], v); } catch (ex) { alert(ex.message); return renderUpload(); } }
+        preview.corte = v; if (preview.p.raw) renderUpload();
+      };
       upEl.querySelectorAll("[data-parc]").forEach((c) => (c.onchange = () => { preview.p.meses[+c.dataset.parc].parcial = c.checked; }));
       $("vSave").onclick = save;
     } else if ($("vPick")) {
@@ -190,7 +243,7 @@
         try {
           const p = await parseFile(f);
           const now = new Date(), y = now.getFullYear(), maxM = Math.max(...p.meses.map((m) => m.i));
-          upMsg = ""; preview = { p, file: f.name, anio: maxM > now.getMonth() + 1 ? y - 1 : y, corte: todayLima() };
+          upMsg = ""; preview = { p, file: f.name, anio: p.anio || (maxM > now.getMonth() + 1 ? y - 1 : y), corte: p.corte || todayLima() };
           setTimeout(() => document.getElementById("ventasCard")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
         } catch (ex) { upMsg = "No se pudo leer el archivo: " + ex.message; }
         renderUpload();
@@ -209,8 +262,9 @@
   async function save() {
     const { p, file, anio, corte } = preview;
     const first = p.meses[0], last = p.meses[p.meses.length - 1];
-    const periodo = `${first.lbl}–${last.lbl}${last.parcial ? " (parcial)" : ""} ${anio}`;
-    const datos = { v: 1, anio, corte, hoja: p.hoja, marcas: { base: "Oatey", propia: "Afix" }, meses: p.meses.map(({ i, lbl, parcial }) => ({ i, lbl, parcial })), avance: p.avance, filas: p.filas };
+    const av = p.avance[p.avance.length - 1];
+    const periodo = p.raw ? `${av.lbl}${+corte.slice(5, 7) - 1 === av.i && +corte.slice(8) === diasMes(anio, av.i) ? " cerrado" : " a la fecha"} · Afix ${anio}` : `${first.lbl}–${last.lbl}${last.parcial ? " (parcial)" : ""} ${anio}`;
+    const datos = { v: 1, anio, corte, hoja: p.hoja, marcas: { base: "Oatey", propia: "Afix" }, meses: p.meses.map(({ i, lbl, parcial }) => ({ i, lbl, parcial })), avance: p.avance, filas: p.filas, ...(p.raw ? { base_archivo: p.baseArchivo } : {}) };
     saving = true; renderUpload();
     try {
       await API.addVentasCarga({ archivo: file, anio, periodo, corte, filas: p.filas.length, datos });
@@ -282,6 +336,11 @@
     const nA = afx.length, LA = nA - 1, PA = nA - 2;
     const corte = C.corte || D.corte || null;
     const fac = nA ? factorProy(corte, D.anio, afx[LA].i) : null;
+    const cerrado = fac === 1;
+    // Mes previo con venta parcial (p. ej. octubre: 15 días): se compara por día y se lleva a mes completo
+    const prevM = nA > 1 ? afx[PA] : null, prevK = prevM && prevM.dias ? diasMes(D.anio, prevM.i) / prevM.dias : 1;
+    const dAct = nA ? (fac && !cerrado ? diasMes(D.anio, afx[LA].i) / fac : diasMes(D.anio, afx[LA].i)) : 1;
+    const porDia = !!(prevM && prevM.dias && fac);
     const P = precios || {};
     const pr = (marca, desc) => { const k = skuKey(desc); return k ? P[nrm(marca) + "#" + k] ?? null : null; };
 
@@ -303,8 +362,8 @@
       const m = meses.map((_, k) => sum(xs.map((f) => f.m[k]))), a = afx.map((_, i) => sum(xs.map((f) => f.a[i])));
       const oProm = avgFull(m), aLast = nA ? a[LA] : null, aPrev = nA > 1 ? a[PA] : null, aProj = aLast != null ? (fac ? aLast * fac : aLast) : null;
       const sumN = (k) => { const v = xs.map((f) => f[k]).filter((x) => x != null); return v.length ? sum(v) : null; };
-      return { m, a, oProm, oTrend: trend(m), oLast: lastFull != null ? m[lastFull] : null, aLast, aPrev, aProj, aGrow: aPrev ? aLast / aPrev - 1 : null,
-        share: shareOf(aProj, oProm), sharePrev: aPrev != null ? shareOf(aPrev, oProm) : null, gapU: sum(xs.map((f) => f.gapU)),
+      return { m, a, oProm, oTrend: trend(m), oLast: lastFull != null ? m[lastFull] : null, aLast, aPrev, aProj, aGrow: aPrev ? (porDia ? (aLast / dAct) / (aPrev / prevM.dias) : aLast / aPrev) - 1 : null,
+        share: shareOf(aProj, oProm), sharePrev: aPrev != null ? shareOf(aPrev * prevK, oProm) : null, gapU: sum(xs.map((f) => f.gapU)),
         gapS: sumN("gapS"), oS: sumN("oS"), aS: sumN("aS"), conPrecio: xs.filter((f) => f.pA != null).length / Math.max(1, xs.length) };
     };
     const group = (keyF, labelF) => {
@@ -337,7 +396,7 @@
 
     // Evolución de la participación: cierres de meses previos + proyección de cada carga del mes en curso
     const evol = [];
-    afx.slice(0, -1).forEach((a, i) => evol.push({ lbl: a.lbl.slice(0, 3), v: shareOf(tot.a[i], tot.oProm), tipo: "mes" }));
+    afx.slice(0, -1).forEach((a, i) => evol.push({ lbl: a.lbl.slice(0, 3) + (a.dias ? ` (${a.dias} días)` : ""), v: shareOf(tot.a[i] * (a.dias ? diasMes(D.anio, a.i) / a.dias : 1), tot.oProm), tipo: a.dias ? "semana" : "mes" }));
     if (nA) {
       const mismas = cargas.filter((c) => (c.corte || c.datos.corte) && (c.datos.avance || []).length && c.datos.avance[c.datos.avance.length - 1].i === afx[LA].i && (c.corte || c.datos.corte) <= (corte || "9999"))
         .sort((a, b) => String(a.corte || a.datos.corte).localeCompare(String(b.corte || b.datos.corte)));
@@ -347,7 +406,7 @@
         const pFull = PD.meses.map((m, k) => (m.parcial ? null : k)).filter((k) => k != null);
         const pO = pFull.length ? sum(xs.flatMap((f) => pFull.map((k) => f.m[k]))) / pFull.length : 0;
         const pfac = factorProy(c.corte || PD.corte, PD.anio, PD.avance[pLA].i), pa = sum(xs.map((f) => f.a[pLA]));
-        evol.push({ lbl: fdc(c.corte || PD.corte).replace(/ \d{4}$/, ""), v: shareOf(pfac ? pa * pfac : pa, pO), tipo: "semana" });
+        evol.push({ lbl: fdc(c.corte || PD.corte).replace(/ \d{4}$/, ""), v: shareOf(pfac ? pa * pfac : pa, pO), tipo: pfac === 1 ? "mes" : "semana" });
       });
       if (!mismas.length) evol.push({ lbl: afx[LA].lbl.slice(0, 3) + (fac ? " (proy.)" : " (a la fecha)"), v: tot.share, tipo: "semana" });
     }
@@ -355,13 +414,13 @@
     const sinAfix = nA ? F.filter((f) => !f.aLast && f.oProm >= 3).sort((a, b) => b.oProm - a.oProm) : [];
     const xMed = median(tiendas.map((t) => t.oProm));
     tiendas.forEach((t) => (t.cuad = t.oProm >= xMed ? (t.share >= META ? "Defender" : "Atacar") : t.share >= META ? "Mantener" : "Desarrollar"));
-    return { MK, meses, afx, full, lastFull, LA, PA, nA, corte, fac, tot, tiendas, skus, actVs, prev, evol, sinAfix, tiendasAll, avgFull, xMed };
+    return { cerrado, porDia, MK, meses, afx, full, lastFull, LA, PA, nA, corte, fac, tot, tiendas, skus, actVs, prev, evol, sinAfix, tiendasAll, avgFull, xMed };
   }
 
   function acciones(A) {
     const X = A.MK.propia, O = A.MK.base, out = [];
     const atacar = A.tiendas.filter((t) => t.cuad === "Atacar").sort((a, b) => b.gapU - a.gapU).slice(0, 3);
-    if (atacar.length) out.push({ t: `Atacar ${atacar.map((t) => shortT(t.k)).join(", ")}`, d: `Tiendas grandes con ${X} bajo la meta: ${O} vende ${fmt(sum(atacar.map((t) => t.oProm)))} u./mes y ${X} proyecta ${fmt(sum(atacar.map((t) => t.aProj)))}. Priorizar turnos de promotora y exhibición adicional.`, r: "Trade Marketing + Agencia Fuego" });
+    if (atacar.length) out.push({ t: `Atacar ${atacar.map((t) => shortT(t.k)).join(", ")}`, d: `Tiendas grandes con ${X} bajo la meta: ${O} vende ${fmt(sum(atacar.map((t) => t.oProm)))} u./mes y ${X} ${A.cerrado ? "vendió" : A.fac ? "proyecta" : "lleva"} ${fmt(sum(atacar.map((t) => t.aProj)))}. Priorizar turnos de promotora y exhibición adicional.`, r: "Trade Marketing + Agencia Fuego" });
     const sk = A.skus.slice().sort((a, b) => (b.gapS ?? b.gapU) - (a.gapS ?? a.gapU))[0];
     if (sk && sk.gapU > 0) out.push({ t: `Empujar ${shortSku(sk.lbl)}`, d: `Es la mayor brecha a la meta: ${fmt(sk.gapU)} u./mes${sk.gapS != null ? ` (${money(sk.gapS)})` : ""}.${sk.pA != null && sk.pO != null ? ` ${X} a S/ ${sk.pA.toFixed(2)} vs. ${O} a S/ ${sk.pO.toFixed(2)}: ${sk.pA < sk.pO ? `usar el ${Math.round((1 - sk.pA / sk.pO) * 100)}% de ahorro como argumento de venta` : "revisar precio"}.` : ""}`, r: "Marketing" });
     if (A.sinAfix.length) out.push({ t: `Revisar stock en ${A.sinAfix.length} puntos sin venta ${X}`, d: `Combinaciones tienda × producto donde ${O} vende y ${X} no registró venta. Empezar por ${shortSku(A.sinAfix[0].d)} en ${shortT(A.sinAfix[0].t)} (${O} ${fmt(A.sinAfix[0].oProm)} u./mes).`, r: "Comercial / KAM Sodimac" });
@@ -386,6 +445,7 @@
     const q = (txt, xx, yy, anchor, col) => `<text x="${xx}" y="${yy}" text-anchor="${anchor}" font-size="11" font-weight="800" letter-spacing=".06em" fill="${col}">${txt}</text>`;
     g += q("DEFENDER", W - P.r - 6, P.t + 14, "end", "#1f8a4c") + q("ATACAR", W - P.r - 6, H - P.b - 8, "end", "#c93f3f") + q("MANTENER", xm - 6, P.t + 14, "end", "#6b6274") + q("DESARROLLAR", xm - 6, H - P.b - 8, "end", "#6b6274");
     g += `<text class="axis" x="${(P.l + W - P.r) / 2}" y="${H - 6}" text-anchor="middle">Tamaño de la tienda: venta ${A.MK.base} (u./mes)</text><text class="axis" transform="translate(12 ${(P.t + H - P.b) / 2}) rotate(-90)" text-anchor="middle">Participación ${A.MK.propia}</text>`;
+    let dots = "";
     const placed = T.map((t) => ({ x0: x(t.oProm) - 8, x1: x(t.oProm) + 8, y: y(t.share) + 4 }));
     T.slice().sort((a, b) => b.share - a.share).forEach((t) => {
       const cx = x(t.oProm), cy = y(t.share), right = cx > W - 120, lw = shortT(t.k).length * 5.6 + 4;
@@ -395,11 +455,78 @@
       for (let k = 1; k < 10 && hit(ly); k++) ly = cy + 4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 11;
       placed.push({ x0, x1: x0 + lw, y: ly });
       if (Math.abs(ly - cy - 4) > 1) g += `<line x1="${cx}" y1="${cy}" x2="${right ? cx - 9 : cx + 9}" y2="${ly - 4}" stroke="#cfc5d6"/>`;
-      g += `<circle cx="${cx}" cy="${cy}" r="7" fill="${t.act ? "var(--purple)" : "#9b93a3"}" stroke="#fff" stroke-width="1.5"><title>${esc(t.k)}: ${A.MK.base} ${fmt(t.oProm)} u./mes · ${A.MK.propia} ${fmt(t.aProj)} u. · participación ${pct1(t.share)}</title></circle>`;
-      g += `<text x="${right ? cx - 10 : cx + 10}" y="${ly}" font-size="10.5" fill="#1d1424" text-anchor="${right ? "end" : "start"}">${esc(shortT(t.k))}</text>`;
+      dots += `<g class="dot" tabindex="0" role="button" data-t="${esc(t.k)}" aria-describedby="storeTip" aria-label="${esc(t.k)}: participación ${pct1(t.share)}, ${t.cuad}"><circle cx="${cx}" cy="${cy}" r="11" fill="transparent"/><circle class="pt" cx="${cx}" cy="${cy}" r="7" fill="${t.act ? "var(--purple)" : "#9b93a3"}" stroke="#fff" stroke-width="1.5"/></g>`;
+      g += `<text x="${right ? cx - 10 : cx + 10}" y="${ly}" font-size="10.5" fill="#1d1424" pointer-events="none" text-anchor="${right ? "end" : "start"}">${esc(shortT(t.k))}</text>`;
     });
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Matriz de prioridades por tienda">${g}</svg>
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="group" aria-label="Matriz de prioridades por tienda">${g}${dots}</svg>
       <div class="legend"><span><i style="background:var(--purple)"></i>Con activación</span><span><i style="background:#9b93a3"></i>Sin activación</span><span><i style="background:#fbeaea"></i>Prioridad: grande y bajo meta</span></div>`;
+  }
+
+  // ---------- Ficha de la tienda al pasar el mouse por la matriz ----------
+  const CUAD = {
+    Atacar: ["bad", "Tienda grande con AFIX bajo la meta: es donde más venta hay por ganar."],
+    Defender: ["ok", "Tienda grande y en meta: hay que proteger lo ganado."],
+    Desarrollar: ["warn", "Tienda de menor volumen y bajo la meta: crecer sin quitar foco a las grandes."],
+    Mantener: ["ok", "Tienda de menor volumen y en meta: sostener con poco esfuerzo."],
+  };
+  function fichaTienda(A, t) {
+    const X = A.MK.propia, O = A.MK.base, ok = t.share >= META, li = [];
+    const nm = (f) => { const k = skuKey(f.d); return k ? k.replace("|", " oz ") : esc(shortSku(f.d)); };
+    const falta = t.filas.filter((f) => f.gapU > 0).sort((a, b) => b.gapU - a.gapU), totF = sum(falta.map((f) => f.gapU));
+    const sin = t.filas.filter((f) => !f.aLast && f.oProm >= 3).sort((a, b) => b.oProm - a.oProm), pSin = totF ? sum(sin.map((f) => Math.max(0, f.gapU))) / totF : 0;
+    const fuertes = t.filas.filter((f) => f.gapU < 0).sort((a, b) => a.gapU - b.gapU), top = falta[0];
+    li.push(`<b>Tamaño:</b> ${O} vende ${fmt(t.oProm)} u./mes; la tienda mediana, ${fmt(A.xMed)}.`);
+    let factor;
+    if (ok) {
+      factor = fuertes.length ? `buena venta de ${fuertes.slice(0, 2).map(nm).join(" y ")}` : "participación pareja en todos los productos";
+      if (top) li.push(`<b>Por cuidar:</b> ${nm(top)} sigue bajo la meta (${X} ${fmt(top.aProj)} u. vs. ${O} ${fmt(top.oProm)}).`);
+    } else {
+      factor = pSin >= 0.4 ? `${sin.length} productos sin venta ${X}` : top ? `poca venta de ${nm(top)}` : "venta baja";
+      if (top) { const d = falta.slice(0, 2); li.push(`<b>Dónde se pierde:</b> ${d.map((f) => `${nm(f)} (${X} ${fmt(f.aProj)} vs. ${O} ${fmt(f.oProm)})`).join(" y ")}: ${Math.round((sum(d.map((f) => f.gapU)) / totF) * 100)}% de las brechas por producto.`); }
+    }
+    if (sin.length) li.push(`<b>Sin venta ${X}:</b> ${sin.slice(0, 2).map(nm).join(", ")}${sin.length > 2 ? ` y ${sin.length - 2} más` : ""}. Posible falta de stock o exhibición.`);
+    if (t.aGrow != null) li.push(`<b>Ritmo ${X}:</b> ${pct(t.aGrow)} ${A.porDia ? "por día " : ""}vs. ${A.afx[A.PA].lbl.toLowerCase()}${t.oTrend != null && Math.abs(t.oTrend) >= 0.1 ? `; ${O} ${t.oTrend > 0 ? "sube" : "baja"} ${pct(Math.abs(t.oTrend), false)} en el último trimestre` : ""}.`);
+    const ah = top && top.pA != null && top.pO != null && top.pA < top.pO ? Math.round((1 - top.pA / top.pO) * 100) : 0;
+    const que = {
+      Atacar: `Reforzar ${t.act ? "turnos de promotora y exhibición" : "exhibición y evaluar promotora"}${top ? `, empezando por ${nm(top)}${ah ? ` (${ah}% más barato que ${O})` : ""}` : ""}.`,
+      Defender: `Asegurar stock y exhibición${fuertes[0] ? ` de ${nm(fuertes[0])}` : ""}.`,
+      Desarrollar: sin.length ? `Revisar stock de ${nm(sin[0])}${top && top !== sin[0] ? ` y empujar ${nm(top)}` : ""}.` : top ? `Empujar ${nm(top)} en las visitas actuales.` : "Mantener visitas.",
+      Mantener: "Conservar las visitas actuales y vigilar el stock.",
+    }[t.cuad];
+    const k = (l, v, x) => `<div><span>${l}</span><b>${v}</b><em>${x}</em></div>`;
+    return `<div class="stip-h"><strong>${esc(t.k)}</strong><span class="pill ${CUAD[t.cuad][0]}">${t.cuad}</span></div>
+      <div class="stip-k">${k("Participación", pct1(t.share), `meta ${Math.round(META * 100)}%`)}${k(X, fmt(t.aProj) + " u.", A.cerrado ? "mes cerrado" : A.fac ? "proyección" : "a la fecha")}${k(O, fmt(t.oProm) + " u.", "mes promedio")}${k(ok ? "Sobre la meta" : "Falta", fmt(Math.abs(t.gapU)) + " u.", !ok && t.gapS > 0 ? money(t.gapS) : "por mes")}</div>
+      <p class="stip-f"><b>Factor principal:</b> ${factor}.</p>
+      <p>${CUAD[t.cuad][1].replace("AFIX", esc(X))}</p>
+      <ul>${li.map((x) => `<li>${x}</li>`).join("")}</ul>
+      <p class="stip-a"><b>Qué hacer:</b> ${que}</p>
+      <div class="stip-n">${t.act ? "Con activación" : "Sin activación"} · las causas son hipótesis por validar en tienda</div>`;
+  }
+
+  let tip = null;
+  const hideTip = () => { if (tip) tip.classList.remove("on"); el?.querySelectorAll(".dot.on").forEach((d) => d.classList.remove("on")); };
+  function bindMatriz(A) {
+    if (!tip) {
+      tip = document.createElement("div"); tip.className = "stip"; tip.id = "storeTip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+      window.addEventListener("scroll", hideTip, { passive: true });
+      document.addEventListener("keydown", (e) => e.key === "Escape" && hideTip());
+      document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".dot")) hideTip(); });
+    }
+    hideTip();
+    el.querySelectorAll(".dot").forEach((d) => {
+      const show = () => {
+        const t = A.tiendas.find((x) => x.k === d.dataset.t); if (!t) return;
+        hideTip(); tip.innerHTML = fichaTienda(A, t); d.classList.add("on"); tip.classList.add("on");
+        const r = d.querySelector(".pt").getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, W = document.documentElement.clientWidth, H = window.innerHeight;
+        let x = r.right + 12; if (x + w > W - 8) x = r.left - w - 12;
+        let y = r.top + r.height / 2 - h / 2;
+        if (x < 8) { x = Math.max(8, Math.min(W - w - 8, r.left + r.width / 2 - w / 2)); y = r.bottom + 12 + h <= H - 8 ? r.bottom + 12 : r.top - h - 12; }
+        tip.style.left = x + "px"; tip.style.top = Math.max(8, Math.min(H - h - 8, y)) + "px";
+      };
+      d.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && show());
+      d.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && hideTip());
+      d.addEventListener("focus", show); d.addEventListener("blur", hideTip); d.addEventListener("click", show);
+    });
   }
 
   function rankBars(A) {
@@ -430,7 +557,7 @@
     const mx = Math.max(1, ...S.map((s) => Math.max(s.oS || 0, s.aS || 0)));
     return `<div class="vbars">${S.map((s) => `<div class="vrow"><div class="vname">${esc(shortSku(s.lbl))}<span>${s.gapS != null && s.gapS > 0 ? `brecha a meta ${money(s.gapS)}` : s.gapS != null ? "en meta" : "sin precio Afix"}</span></div>
       <div class="vtracks"><div class="vtrack"><div class="vfill o" style="width:${((s.oS || 0) / mx) * 100}%"></div><b>${money(s.oS)}</b></div><div class="vtrack"><div class="vfill a" style="width:${((s.aS || 0) / mx) * 100}%"></div><b>${money(s.aS)}</b></div></div></div>`).join("")}</div>
-      <div class="legend"><span><i style="background:#9b93a3"></i>${A.MK.base} (mes promedio)</span><span><i style="background:var(--purple)"></i>${A.MK.propia} (${A.fac ? "proyección del mes" : "mes a la fecha"})</span></div>`;
+      <div class="legend"><span><i style="background:#9b93a3"></i>${A.MK.base} (mes promedio)</span><span><i style="background:var(--purple)"></i>${A.MK.propia} (${A.cerrado ? "mes cerrado" : A.fac ? "proyección del mes" : "mes a la fecha"})</span></div>`;
   }
 
   function heat(A) {
@@ -458,7 +585,7 @@
     const mesAv = A.nA ? MES_L[A.afx[A.LA].i] : "";
     const enMeta = A.tiendas.filter((t) => t.share != null && t.share >= META).length;
     const titular = A.nA
-      ? `${X} ${A.fac ? "proyecta cerrar" : "lleva"} ${mesAv.toLowerCase()} con <span>${pct1(T.share)}</span> de participación frente a ${O}${T.aGrow != null ? ` y crece ${pct(T.aGrow)} vs. ${A.afx[A.PA].lbl.toLowerCase()}` : ""}.`
+      ? `${X} ${A.cerrado ? "cerró" : A.fac ? "proyecta cerrar" : "lleva"} ${mesAv.toLowerCase()} con <span>${pct1(T.share)}</span> de participación frente a ${O}${T.aGrow != null ? ` y ${T.aGrow >= 0 ? "crece" : "cae"} ${pct(T.aGrow)} ${A.porDia ? "por día " : ""}vs. ${A.afx[A.PA].lbl.toLowerCase()}` : ""}.`
       : `Sin datos de ${X} en esta carga.`;
     const ac = acciones(A);
     const wk = A.prev;
@@ -467,17 +594,22 @@
       <div class="exec">
         <div class="exec-top">
           <div>
-            <div class="exec-kicker">Informe semanal · ${X} vs. ${O} en Sodimac · corte ${esc(fdc(A.corte))}${st.alcance === "act" ? " · tiendas con activación" : st.alcance === "ctrl" ? " · tiendas sin activación" : ""}${st.tienda ? " · " + esc(st.tienda) : ""}</div>
+            <div class="exec-kicker">${A.cerrado ? `Cierre de ${mesAv.toLowerCase()}` : "Informe semanal"} · ${X} vs. ${O} en Sodimac · corte ${esc(fdc(A.corte))}${st.alcance === "act" ? " · tiendas con activación" : st.alcance === "ctrl" ? " · tiendas sin activación" : ""}${st.tienda ? " · " + esc(st.tienda) : ""}</div>
             <h2 class="exec-title">${titular}</h2>
           </div>
         </div>
         ${!A.corte ? `<div class="exec-warn">Falta la fecha de corte de esta carga: la participación se calcula con el avance a la fecha (sin proyectar). Agrégala en Precios → historial de cargas.</div>` : ""}
         <div class="exec-kpis">
-          <div class="xk"><div class="xk-l"><i class="sem ${semCls(T.share)}"></i>Participación ${X}</div><div class="xk-v">${pct1(T.share)}</div><div class="xk-s">Meta ${Math.round(META * 100)}% · ${wk && wk.mismoMes ? `${pp(T.share - wk.share)} vs. semana anterior` : T.sharePrev != null ? `${A.afx[A.PA].lbl}: ${pct1(T.sharePrev)}` : ""}</div></div>
-          <div class="xk"><div class="xk-l"><i class="sem ${T.aGrow == null ? "neu" : T.aGrow >= 0 ? "ok" : "bad"}"></i>${X} ${mesAv.toLowerCase()}</div><div class="xk-v">${fmt(A.fac ? T.aProj : T.aLast)}<small> u.</small></div><div class="xk-s">${A.fac ? `proyección · ${fmt(T.aLast)} u. a la fecha` : "a la fecha"}${wk && wk.mismoMes ? ` · +${fmt(T.aLast - wk.aLast)} u. en la semana` : ""}</div></div>
+          <div class="xk"><div class="xk-l"><i class="sem ${semCls(T.share)}"></i>Participación ${X}</div><div class="xk-v">${pct1(T.share)}</div><div class="xk-s">Meta ${Math.round(META * 100)}% · ${wk && wk.mismoMes ? `${pp(T.share - wk.share)} vs. proyección al ${fdc(wk.corte).replace(/ \d{4}$/, "")}` : T.sharePrev != null ? `${A.afx[A.PA].lbl}: ${pct1(T.sharePrev)}` : ""}</div></div>
+          <div class="xk"><div class="xk-l"><i class="sem ${T.aGrow == null ? "neu" : T.aGrow >= 0 ? "ok" : "bad"}"></i>${X} ${mesAv.toLowerCase()}</div><div class="xk-v">${fmt(A.fac ? T.aProj : T.aLast)}<small> u.</small></div><div class="xk-s">${A.cerrado ? "mes cerrado" : A.fac ? `proyección · ${fmt(T.aLast)} u. a la fecha` : "a la fecha"}${wk && wk.mismoMes ? ` · +${fmt(T.aLast - wk.aLast)} u. desde el ${fdc(wk.corte).replace(/ \d{4}$/, "")}` : ""}</div></div>
           <div class="xk"><div class="xk-l"><i class="sem ${T.gapU <= 0 ? "ok" : "bad"}"></i>Brecha a la meta</div><div class="xk-v">${T.gapU <= 0 ? "Cumplida" : T.gapS != null ? money(T.gapS) : fmt(T.gapU) + "<small> u.</small>"}</div><div class="xk-s">${T.gapU <= 0 ? `${fmt(-T.gapU)} u./mes sobre la meta` : `${fmt(T.gapU)} u./mes por capturar`}${T.gapS != null && T.conPrecio < 0.99 ? ` · precio en ${Math.round(T.conPrecio * 100)}% de SKUs` : ""}</div></div>
           <div class="xk"><div class="xk-l"><i class="sem ${enMeta >= A.tiendas.length / 2 ? "ok" : enMeta ? "warn" : "bad"}"></i>Tiendas en meta</div><div class="xk-v">${enMeta}<small> / ${A.tiendas.length}</small></div><div class="xk-s">${O} vende ${fmt(T.oProm)} u./mes${T.oS != null ? ` (${money(T.oS)})` : ""}</div></div>
         </div>
+        ${A.nA && T.share != null ? `<div class="exec-cmp">
+          <div class="cmp-h"><span><b>${X}</b> ${fmt(T.aProj)} u.${T.aS != null ? ` · ${money(T.aS)}` : ""}</span><span>${T.oS != null ? `${money(T.oS)} · ` : ""}${fmt(T.oProm)} u. <b>${O}</b></span></div>
+          <div class="cmp-bar"><div style="width:${T.share * 100}%"></div><i style="left:${META * 100}%" title="Meta ${Math.round(META * 100)}%"></i></div>
+          <div class="cmp-f">Por cada 100 unidades, ${Math.round(T.share * 100)} son ${X}. ${X}: ${mesAv.toLowerCase()} ${A.cerrado ? "cerrado" : A.fac ? "proyectado" : "a la fecha"}; ${O}: promedio mensual ${A.full.length ? `${A.meses[A.full[0]].lbl.toLowerCase()}–${A.meses[A.lastFull].lbl.toLowerCase()}` : ""} del historial.${A.porDia ? ` ${A.afx[A.PA].lbl} solo tiene ${A.afx[A.PA].dias} días de venta, por eso se compara por día.` : ""}</div>
+        </div>` : ""}
         ${ac.length ? `<div class="exec-acts"><div class="exec-acts-h">Prioridades de la semana</div><div class="acts">${ac.map((a, i) => `<div class="act"><span class="act-n">${i + 1}</span><div><b>${esc(a.t)}</b><p>${esc(a.d)}</p><span class="act-r">${esc(a.r)}</span></div></div>`).join("")}</div></div>` : ""}
       </div>
 
@@ -492,8 +624,8 @@
       </div>
 
       ${!st.tienda ? `<div class="grid2">
-        <div class="card panel"><div class="panel-head"><h3>Matriz de prioridades por tienda</h3><span class="muted">Dónde enfocar promotoras y exhibición</span></div>${scatter(A)}</div>
-        <div class="card panel"><div class="panel-head"><h3>Participación ${X} por tienda</h3><span class="muted">${X} ÷ (${X} + ${O}) · ${A.fac ? "proyección del mes" : "a la fecha"}</span></div>${rankBars(A)}</div>
+        <div class="card panel"><div class="panel-head"><h3>Matriz de prioridades por tienda</h3><span class="muted">Pasa el mouse o toca un círculo para ver el porqué</span></div>${scatter(A)}</div>
+        <div class="card panel"><div class="panel-head"><h3>Participación ${X} por tienda</h3><span class="muted">${X} ÷ (${X} + ${O}) · ${A.cerrado ? "mes cerrado" : A.fac ? "proyección del mes" : "a la fecha"}</span></div>${rankBars(A)}</div>
       </div>` : ""}
 
       <div class="grid2">
@@ -508,8 +640,8 @@
       </div>` : ""}
 
       <details class="card panel det"><summary>Detalle por tienda</summary>
-        <div class="table-wrap"><table class="ind-table"><thead><tr><th>Tienda</th><th>Cuadrante</th><th class="num">${O} u./mes</th><th class="num">Tend. ${O}</th>${A.afx.map((a) => `<th class="num">${X} ${esc(a.lbl.slice(0, 3))}</th>`).join("")}${A.fac ? `<th class="num">${X} proy.</th>` : ""}<th class="num">Particip.</th><th class="num">Brecha u.</th><th class="num">Brecha S/</th></tr></thead><tbody>
-          ${A.tiendas.map((t) => `<tr><td><strong>${esc(t.lbl)}</strong>${t.act ? ' <span class="pill ok">activación</span>' : ""}</td><td><span class="pill ${t.cuad === "Atacar" ? "bad" : t.cuad === "Defender" ? "ok" : "muted"}">${t.cuad}</span></td><td class="num">${fmt(t.oProm)}</td><td class="num">${pct(t.oTrend)}</td>${t.a.map((v) => `<td class="num">${fmt(v)}</td>`).join("")}${A.fac ? `<td class="num"><b>${fmt(t.aProj)}</b></td>` : ""}<td class="num"><span class="pill ${semCls(t.share) === "warn" ? "warn" : semCls(t.share)}">${pct1(t.share)}</span></td><td class="num">${fmt(Math.max(0, t.gapU))}</td><td class="num">${t.gapS != null ? money(Math.max(0, t.gapS)) : "—"}</td></tr>`).join("")}
+        <div class="table-wrap"><table class="ind-table"><thead><tr><th>Tienda</th><th>Cuadrante</th><th class="num">${O} u./mes</th><th class="num">Tend. ${O}</th>${A.afx.map((a) => `<th class="num">${X} ${esc(a.lbl.slice(0, 3))}</th>`).join("")}${A.fac && !A.cerrado ? `<th class="num">${X} proy.</th>` : ""}<th class="num">Particip.</th><th class="num">Brecha u.</th><th class="num">Brecha S/</th></tr></thead><tbody>
+          ${A.tiendas.map((t) => `<tr><td><strong>${esc(t.lbl)}</strong>${t.act ? ' <span class="pill ok">activación</span>' : ""}</td><td><span class="pill ${t.cuad === "Atacar" ? "bad" : t.cuad === "Defender" ? "ok" : "muted"}">${t.cuad}</span></td><td class="num">${fmt(t.oProm)}</td><td class="num">${pct(t.oTrend)}</td>${t.a.map((v) => `<td class="num">${fmt(v)}</td>`).join("")}${A.fac && !A.cerrado ? `<td class="num"><b>${fmt(t.aProj)}</b></td>` : ""}<td class="num"><span class="pill ${semCls(t.share) === "warn" ? "warn" : semCls(t.share)}">${pct1(t.share)}</span></td><td class="num">${fmt(Math.max(0, t.gapU))}</td><td class="num">${t.gapS != null ? money(Math.max(0, t.gapS)) : "—"}</td></tr>`).join("")}
         </tbody></table></div>
       </details>
 
@@ -528,9 +660,10 @@
         </tbody></table></div>
       </details>
 
-      <p class="small muted" style="margin:6px 4px 20px">Fuente: Excel de venta Sodimac (${esc(C.archivo)}). ${O}: venta mensual por SKU; ${X}: avance del producto equivalente al corte. Participación = ${X} ÷ (${X} + ${O} mes promedio de los meses completos). Proyección = avance × días del mes ÷ día de corte. Soles = unidades × precio de góndola mediano relevado por las promotoras (últimos 60 días). Meta configurable en config.js.</p>`;
+      <p class="small muted" style="margin:6px 4px 20px">Fuente: Excel de venta Sodimac (${esc(C.archivo)}${C.datos.base_archivo ? `; historial ${O}: ${esc(C.datos.base_archivo)}` : ""}). ${O}: venta mensual por SKU; ${X}: avance del producto equivalente al corte. Participación = ${X} ÷ (${X} + ${O} mes promedio de los meses completos). Proyección = avance × días del mes ÷ día de corte. Soles = unidades × precio de góndola mediano relevado por las promotoras (últimos 60 días). Meta configurable en config.js.</p>`;
 
     const $ = (id) => el.querySelector("#" + id);
+    bindMatriz(A);
     $("tCarga").onchange = (e) => { st.carga = e.target.value; st.tienda = ""; render(); };
     $("tAlc").onchange = (e) => { st.alcance = e.target.value; st.tienda = ""; render(); };
     $("tTienda").onchange = (e) => { st.tienda = e.target.value; render(); };
@@ -553,6 +686,6 @@
   window.TiendasAdmin = {
     mount(c) { el = c; listeners.add(render); },
     async show() { render(); await ensure(); loadPrecios(); },
-    _parseSheet: parseSheet, // para pruebas
+    _parseSheet: parseSheet, _readDaily: readDaily, _buildDaily: buildDaily, // para pruebas
   };
 })();
