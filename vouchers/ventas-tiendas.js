@@ -550,8 +550,8 @@
     const T = A.tiendas.filter((t) => t.share != null), mx = Math.max(META * 1.4, ...T.map((t) => t.share));
     return `<div class="rank">${T.map((t) => `<div class="rank-row"><span class="name" title="${esc(t.lbl)}">${esc(shortT(t.k))}${t.act ? '<i class="act-dot" title="Con activación"></i>' : ""}</span>
       <div class="rank-track"><div class="rank-fill ${semCls(t.share)}" style="width:${(t.share / mx) * 100}%"></div><div class="rank-meta" style="left:${(META / mx) * 100}%"></div></div>
-      <span class="n">${pct1(t.share)}</span></div>`).join("")}</div>
-      <div class="legend"><span><i style="background:var(--ok)"></i>En meta</span><span><i style="background:#e0a21b"></i>Cerca (≥ ${Math.round(META * 60)}%)</span><span><i style="background:var(--coral)"></i>Lejos</span><span><i style="background:var(--coral);width:2px;height:12px;border-radius:0"></i>Meta ${Math.round(META * 100)}%</span></div>`;
+      <span class="n">${pct1(t.share)}</span><span class="s" title="Venta ${A.MK.propia} en soles · ${A.MK.base}: ${money(t.oS)}">${money(t.aS)}</span></div>`).join("")}</div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>En meta</span><span><i style="background:#e0a21b"></i>Cerca (≥ ${Math.round(META * 60)}%)</span><span><i style="background:var(--coral)"></i>Lejos</span><span><i style="background:var(--coral);width:2px;height:12px;border-radius:0"></i>Meta ${Math.round(META * 100)}%</span><span>S/ = venta ${A.MK.propia} (unidades × precio de góndola)</span></div>`;
   }
 
   function evolChart(A) {
