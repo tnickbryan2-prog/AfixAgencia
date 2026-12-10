@@ -470,6 +470,9 @@ a.btn { text-decoration: none; }
 .stip-k span, .stip-k em { display: block; font-size: 10.5px; color: var(--muted); font-style: normal; } .stip-k b { font-size: 14px; white-space: nowrap; }
 .stip-a { background: var(--purple-soft); border-radius: 9px; padding: 8px 10px; } .stip-n { margin-top: 8px; font-size: 11px; color: var(--muted); }
 @media print { .stip { display: none; } }
+.pdf-wrap { position: fixed; left: -10000px; top: 0; } .pdf-tiendas { width: 1180px; box-sizing: border-box; padding: 16px; background: var(--bg, #f7f5f9); }
+.pdf-tiendas .exec { margin-top: 0; } .pdf-tiendas .grid2 { grid-template-columns: 1fr 1fr; } .pdf-tiendas .exec-kpis { grid-template-columns: repeat(4, 1fr); }
+.pdf-tiendas details.det[open] > summary::after, .pdf-tiendas details.det > summary::after { content: none; } .pdf-tiendas .ind-table.heat td, .pdf-tiendas .ind-table.heat th { padding: 4px 5px; font-size: 11px; } .pdf-tiendas .table-wrap { overflow: visible; }
 details.det > summary { cursor: pointer; font-weight: 800; font-size: 15px; list-style: none; display: flex; justify-content: space-between; }
 details.det > summary::after { content: "Ver detalle ▾"; font-size: 12.5px; color: var(--purple); font-weight: 700; }
 details.det[open] > summary { margin-bottom: 12px; } details.det[open] > summary::after { content: "Ocultar ▴"; }

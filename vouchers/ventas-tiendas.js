@@ -32,6 +32,19 @@
     return xlsxP;
   }
 
+  // ---------- Descarga del informe en PDF (html2pdf: html2canvas + jsPDF) ----------
+  const PDF_URL = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+  let pdfP = null;
+  function loadPDF() {
+    if (window.html2pdf) return Promise.resolve(window.html2pdf);
+    if (!pdfP) pdfP = new Promise((ok, ko) => {
+      const s = document.createElement("script");
+      s.src = PDF_URL; s.onload = () => ok(window.html2pdf); s.onerror = () => { pdfP = null; ko(new Error("No se pudo cargar el generador de PDF (revisa tu conexión).")); };
+      document.head.appendChild(s);
+    });
+    return pdfP;
+  }
+
   // ---------- Lectura del Excel crudo ----------
   // Formato esperado (hoja tipo "DATA VS PROM"): una fila por tienda × SKU, columnas de meses
   // abreviados (Ene, Feb, … Sept) antes de "Total general"/"Promedio" = venta mensual;
@@ -638,7 +651,8 @@
         <div class="field"><label for="tAlc">Tiendas</label><select id="tAlc"><option value="">Todas (${A.tiendasAll.length})</option><option value="act"${st.alcance === "act" ? " selected" : ""}>Con activación ${X}</option><option value="ctrl"${st.alcance === "ctrl" ? " selected" : ""}>Sin activación</option></select></div>
         <div class="field"><label for="tTienda">Tienda</label><select id="tTienda"><option value="">Todas</option>${A.tiendasAll.slice().sort((a, b) => a.localeCompare(b, "es")).map((t) => `<option${t === st.tienda ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
         <div class="spacer"></div>
-        <button class="btn btn-ghost" id="tPrint">Imprimir / PDF</button>
+        <button class="btn btn-ghost" id="tPdf" title="Descarga el informe completo en PDF">⬇ Descargar PDF</button>
+        <button class="btn btn-ghost" id="tPrint">Imprimir</button>
         <button class="btn btn-ghost" id="tUp" title="Subir el Excel semanal de venta Sodimac">📥 Cargar Excel</button>
         <button class="btn btn-primary" id="tCsv">Exportar (CSV)</button>
       </div>
@@ -687,6 +701,38 @@
     $("tCarga").onchange = (e) => { st.carga = e.target.value; st.tienda = ""; render(); };
     $("tAlc").onchange = (e) => { st.alcance = e.target.value; st.tienda = ""; render(); };
     $("tTienda").onchange = (e) => { st.tienda = e.target.value; render(); };
+    $("tPdf").onclick = async (e) => {
+      const b = e.currentTarget, txt = b.textContent; b.disabled = true; b.textContent = "Generando PDF…";
+      const box = document.createElement("div"), wrap = document.createElement("div"); wrap.className = "pdf-wrap";
+      try {
+        const h2p = await loadPDF();
+        // Copia del informe sin controles, con los detalles abiertos y los colores de las variables resueltos
+        box.className = "pdf-tiendas"; box.innerHTML = el.innerHTML;
+        box.querySelectorAll(".ind-toolbar, details[hidden]").forEach((n) => n.remove());
+        box.querySelectorAll("details").forEach((d) => (d.open = true));
+        // Los gráficos SVG pasan a imagen con sus estilos copiados, para que el PDF los dibuje igual que en pantalla
+        el.querySelectorAll(".dot.on").forEach((d) => d.classList.remove("on"));
+        const orig = [...el.querySelectorAll("svg.chart")], copias = [...box.querySelectorAll("svg.chart")];
+        await Promise.all(copias.map((svg, i) => {
+          const o = orig[i], ns = [o, ...o.querySelectorAll("*")], cs = [svg, ...svg.querySelectorAll("*")];
+          ns.forEach((n, k) => { const st = getComputedStyle(n), c = cs[k]; if (!c) return;
+            ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font-size", "font-weight", "font-family", "letter-spacing"].forEach((p) => c.style.setProperty(p, st.getPropertyValue(p))); });
+          svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          const [, , w, h] = (svg.getAttribute("viewBox") || "0 0 600 360").split(/\s+/).map(Number);
+          svg.setAttribute("width", w * 2); svg.setAttribute("height", h * 2);
+          const img = new Image(); img.style.cssText = "width:100%;height:auto;display:block";
+          return new Promise((ok) => { img.onload = img.onerror = ok; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.outerHTML); svg.replaceWith(img); });
+        }));
+        const foot = document.createElement("p"); foot.className = "small muted"; foot.textContent = `Artecola Perú · Marketing · Generado el ${fdt(new Date().toISOString())} (Lima)`; box.appendChild(foot);
+        wrap.appendChild(box); document.body.appendChild(wrap);
+        await h2p().set({
+          margin: [16, 0, 20, 0], // en px: el ancho útil queda igual al de la copia (1180 px) y no se recorta filename: `afix_vs_oatey_corte_${C.corte || C.datos.corte || "sin_fecha"}.pdf`,
+          image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: "#f7f5f9", scrollX: 0, scrollY: 0 },
+          jsPDF: { unit: "px", format: [1180, 1669], orientation: "portrait", hotfixes: ["px_scaling"] }, pagebreak: { mode: ["css", "legacy"], avoid: [".card", ".xk", ".exec-acts", ".exec-cmp", "tr"] },
+        }).from(box).save(`afix_vs_oatey_corte_${C.corte || C.datos.corte || "sin_fecha"}.pdf`);
+      } catch (ex) { alert("No se pudo generar el PDF: " + ex.message); }
+      wrap.remove(); b.disabled = false; b.textContent = txt;
+    };
     $("tPrint").onclick = () => { el.querySelectorAll("details").forEach((d) => (d.open = true)); document.body.classList.add("print-tiendas"); window.print(); setTimeout(() => document.body.classList.remove("print-tiendas"), 500); };
     $("tUp").onclick = () => { document.getElementById("ventasCard")?.scrollIntoView({ behavior: "smooth", block: "start" }); document.getElementById("vFile")?.click(); };
     $("tCsv").onclick = () => {
