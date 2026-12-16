@@ -114,3 +114,10 @@ supabase/schema.sql Tabla, bucket de fotos y seguridad
 - Las promotoras **no** tienen acceso al panel: `admin.html` solo admite correos de `admin_emails` y `panel_lectores`.
 - Los usuarios se crean, restablecen y desactivan en el panel → pestaña **Usuarios** (Edge Function `usuarios-admin`). La contraseña inicial la escribe el administrador; no se guarda en el código.
 - SQL aplicado: `supabase/login_promotoras.sql`.
+
+## Precios Caquetá · adhesivos de calzado (desde 16/12/2026)
+
+- **Portal:** en 💲 Precios, el desplegable "¿Dónde estás relevando precios?" lleva a `precios-caqueta.html`. Solo lo ven quienes tienen la campaña **Caquetá** asignada (pestaña Usuarios → Editar → Acceso a campañas) y los administradores. Un usuario solo con Caquetá entra directo a esa página.
+- Cada viernes se elige el lugar (Referencia general o un mercado en orden de ruta) y se llena el precio Afix y el de Tekno, Hacsa, Ultragum, Pegsa y Otros, con el nombre del producto equivalente (se recuerda para la semana siguiente). Cada precio se guarda al escribirlo. ▼ rojo = competencia ≥5% más barata que Afix, ▲ verde = más cara, ≈ = diferencia menor a 5%.
+- **Panel → Precios → "Caquetá · adhesivos de calzado":** tabla del viernes, alertas, cambios entre dos viernes, historial (índice Afix = 100 y evolución por producto), registro de llenados, CSV y edición de columnas, mercados y productos.
+- **Datos:** `caq_config`, `caq_precios` (un registro por viernes × lugar × producto), `caq_equiv` (nombres equivalentes con historial) y `caq_registro` (cada guardado, para auditoría). Acceso por RLS con `private.puede_caqueta()`.

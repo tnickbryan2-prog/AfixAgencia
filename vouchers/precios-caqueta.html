@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#74119E" />
+  <title>Precios Caquetá · adhesivos de calzado</title>
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=18" />
+  <style>
+    .p-wrap { max-width: 640px; margin: -10px auto 120px; padding: 0 14px; }
+    .camp-pick { padding: 12px 16px; margin-bottom: 12px; }
+    .camp-pick label, .ctl label { display: block; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--purple); margin-bottom: 6px; }
+    .camp-pick select, .ctl select { width: 100%; height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 700; background: #fff; color: var(--ink, #1d1424); }
+    .ctl { padding: 14px 16px; margin-bottom: 12px; }
+    .ctl .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ctl .copy { margin-top: 12px; width: 100%; height: 44px; }
+    .ctl .info { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+    .find { display: flex; gap: 8px; margin: 4px 0 10px; }
+    .find input { flex: 1; height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; border: 1.5px solid var(--line); background: #fff; color: var(--purple); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .chip.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .lin-h { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--purple); margin: 16px 4px 8px; }
+    .pc { padding: 12px 14px; margin-bottom: 10px; transition: border-color .15s, box-shadow .15s; }
+    .pc.filled { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(116,17,158,.08); }
+    .pc-h { display: flex; gap: 10px; align-items: flex-start; }
+    .pc-t { flex: 1; min-width: 0; }
+    .pc-t b { display: block; font-size: 14px; line-height: 1.3; }
+    .pc-t small { color: var(--muted); font-size: 12px; }
+    .pc-st { flex: none; font-size: 11.5px; font-weight: 800; color: var(--muted); background: #f3eff6; border-radius: 999px; padding: 4px 9px; }
+    .pc.filled .pc-st { background: var(--purple-soft); color: var(--purple); }
+    .pc-afix { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin-top: 10px; }
+    .pc-afix > span { font-weight: 800; color: var(--purple); font-size: 14px; min-width: 64px; }
+    .money { position: relative; }
+    .money span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
+    .money input { width: 100%; height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 10px 0 32px; font: inherit; font-size: 15px; background: #fff; }
+    .pc input:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px rgba(116,17,158,.12); }
+    .pc-more { margin-top: 10px; width: 100%; border: 0; background: #f7f3fa; color: var(--purple); font: inherit; font-size: 13px; font-weight: 800; border-radius: 10px; padding: 9px; cursor: pointer; }
+    .pc-comp { display: none; margin-top: 10px; }
+    .pc.open .pc-comp { display: grid; gap: 10px; }
+    .cm { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fcfbfd; }
+    .cm-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .cm-h b { font-size: 13.5px; }
+    .cm-r { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; }
+    .cm-r.otros { grid-template-columns: 1fr 1.3fr 1fr; }
+    .cm-r input.tx { width: 100%; height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #fff; min-width: 0; }
+    .bd { font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+    .bd.lo { background: var(--coral-soft); color: var(--coral); }
+    .bd.hi { background: #e5f5ec; color: var(--ok); }
+    .bd.eq { background: #f0edf2; color: var(--muted); }
+    .pc .copied { font-size: 11.5px; color: #9a6a00; margin-top: 6px; }
+    .empty-note { text-align: center; color: var(--muted); padding: 30px 10px; }
+    .bar-bottom { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(29,20,36,.08); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); z-index: 20; }
+    .bar-bottom .in { max-width: 640px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+    .bar-bottom .count { font-size: 13px; color: var(--muted); flex: 1; }
+    .bar-bottom .count b { color: var(--purple); font-size: 16px; }
+    .save-st { font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 6px 11px; background: #f0edf2; color: var(--muted); white-space: nowrap; }
+    .save-st.ok { background: #e5f5ec; color: var(--ok); }
+    .save-st.bad { background: var(--coral-soft); color: var(--coral); }
+    @media (max-width: 380px) { .cm-r.otros { grid-template-columns: 1fr 1fr; } .cm-r.otros .money { grid-column: 1 / -1; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand-mark">A</div>
+      <div><h1>Precios · Caquetá</h1><p>Adhesivos de calzado · relevamiento de los viernes</p></div>
+    </div>
+  </header>
+
+  <main class="p-wrap">
+    <nav class="tabs-form hidden" id="navSod"><a href="index.html">Registro</a><a href="ruleta.html">🎡 Ruleta</a><a class="active" href="precios.html">💲 Precios</a><a href="sos.html">📸 Nuevo análisis</a></nav>
+
+    <div class="card camp-pick hidden" id="campPick">
+      <label for="campSel">¿Dónde estás relevando precios?</label>
+      <select id="campSel">
+        <option value="precios.html">Sodimac · adhesivo para tuberías</option>
+        <option value="precios-caqueta.html" selected>Caquetá · adhesivos de calzado</option>
+      </select>
+    </div>
+
+    <div id="err" class="alert alert-error hidden"></div>
+
+    <div class="card ctl">
+      <div class="g2">
+        <div><label for="semSel">Viernes</label><select id="semSel"></select></div>
+        <div><label for="lugSel">Lugar</label><select id="lugSel"></select></div>
+      </div>
+      <button class="btn btn-ghost copy" id="copyBtn" type="button">Copiar precios del viernes anterior</button>
+      <div class="info" id="info">Cada precio se guarda solo al escribirlo. Si un producto no está en el mercado, déjalo vacío.</div>
+    </div>
+
+    <div class="find"><input id="q" type="search" placeholder="Buscar producto o código…" autocomplete="off" /></div>
+    <div class="chips" id="chips"></div>
+    <div id="list"><div class="empty-note">Cargando productos…</div></div>
+  </main>
+
+  <div class="bar-bottom"><div class="in">
+    <div class="count"><b id="nAfix">0</b> de <span id="nTot">0</span> con precio Afix</div>
+    <span class="save-st" id="saveSt">Sin cambios</span>
+  </div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js?v=23"></script>
+  <script src="sesion.js?v=2"></script>
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const money = (n) => (n > 0 ? "S/ " + n.toFixed(2) : "");
+    const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+    // Viernes (hora de Lima)
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
+    const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const viernesDe = (iso) => { const dow = new Date(iso + "T12:00:00Z").getUTCDay(); return addDays(iso, -((dow - 5 + 7) % 7)); };
+    const VIERNES = Array.from({ length: 10 }, (_, i) => addDays(viernesDe(hoy), -7 * i));
+    const fLabel = (iso) => new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z"));
+
+    let sb = null, CFG = null, st = { sem: VIERNES[0], lug: ls.get("caq_lugar") || "todos", lin: "", q: "" };
+    let rows = {}, equiv = {}, timers = {}, pend = new Set(), saving = 0, open = new Set();
+
+    function setSt(t, cls) { const e = $("saveSt"); e.textContent = t; e.className = "save-st " + (cls || ""); }
+    function showErr(m) { $("err").textContent = m; $("err").classList.toggle("hidden", !m); }
+
+    document.addEventListener("sesion", async (e) => {
+      const p = e.detail.perfil, admin = e.detail.admin;
+      const camps = p ? p.campanas || [] : ["sodimac", "caqueta"];
+      if (admin || camps.includes("sodimac")) { $("navSod").classList.remove("hidden"); $("campPick").classList.remove("hidden"); }
+      $("campSel").onchange = (ev) => (location.href = ev.target.value);
+      sb = window.__sbClient;
+      if (!sb) { showErr("No se pudo conectar. Revisa tu internet y recarga."); return; }
+      try { await init(); } catch (er) { showErr("No se pudo cargar la lista de productos: " + (er.message || er)); }
+    });
+
+    async function init() {
+      const [c, q] = await Promise.all([
+        sb.from("caq_config").select("productos,marcas,mercados").eq("id", 1).maybeSingle(),
+        sb.from("caq_equiv").select("producto,n,om,hist"),
+      ]);
+      if (c.error) throw c.error;
+      if (!c.data) throw new Error("tu usuario no tiene acceso a Caquetá. Pide a Marketing que lo active.");
+      CFG = c.data;
+      CFG.mercados = (CFG.mercados || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
+      (q.data || []).forEach((r) => (equiv[r.producto] = r));
+      $("semSel").innerHTML = VIERNES.map((v, i) => `<option value="${v}">${esc(fLabel(v))}${i === 0 ? " · esta semana" : ""}</option>`).join("");
+      const lugares = [{ id: "todos", nombre: "Referencia general" }, ...CFG.mercados];
+      if (!lugares.some((l) => l.id === st.lug)) st.lug = "todos";
+      $("lugSel").innerHTML = lugares.map((l) => `<option value="${esc(l.id)}"${l.id === st.lug ? " selected" : ""}>${esc(l.nombre)}</option>`).join("");
+      const lineas = [...new Set(CFG.productos.map((p) => p.linea))];
+      $("chips").innerHTML = ['<button class="chip on" data-l="">Todas</button>', ...lineas.map((l) => `<button class="chip" data-l="${esc(l)}">${esc(l)}</button>`)].join("");
+      $("chips").onclick = (e) => { const b = e.target.closest(".chip"); if (!b) return; st.lin = b.dataset.l; $("chips").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); renderList(); };
+      $("q").oninput = () => { st.q = $("q").value.trim().toLowerCase(); renderList(); };
+      $("semSel").onchange = async () => { await flush(); st.sem = $("semSel").value; await loadRows(); };
+      $("lugSel").onchange = async () => { await flush(); st.lug = $("lugSel").value; ls.set("caq_lugar", st.lug); await loadRows(); };
+      $("copyBtn").onclick = copiar;
+      $("nTot").textContent = CFG.productos.length;
+      await loadRows();
+    }
+
+    async function loadRows() {
+      $("list").innerHTML = '<div class="empty-note">Cargando…</div>';
+      const { data, error } = await sb.from("caq_precios").select("producto,p,n,otros_marca,copiado,ejecutivo,actualizado").eq("semana", st.sem).eq("lugar", st.lug);
+      if (error) { showErr("No se pudieron leer los precios: " + error.message); return; }
+      showErr("");
+      rows = {};
+      (data || []).forEach((r) => (rows[r.producto] = { p: r.p || {}, n: r.n || {}, om: r.otros_marca || "", copiado: r.copiado, ej: r.ejecutivo, t: r.actualizado }));
+      const prev = addDays(st.sem, -7);
+      $("copyBtn").textContent = `Copiar precios del viernes ${new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(prev + "T12:00:00Z"))}`;
+      const last = Object.values(rows).sort((a, b) => String(b.t).localeCompare(String(a.t)))[0];
+      $("info").textContent = last ? `Último cambio: ${new Date(last.t).toLocaleString("es-PE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })} · ${last.ej || ""}` : "Cada precio se guarda solo al escribirlo. Si un producto no está en el mercado, déjalo vacío.";
+      setSt("Sin cambios");
+      renderList();
+    }
+
+    const marcas = () => CFG.marcas || [];
+    const rowOf = (id) => (rows[id] = rows[id] || { p: {}, n: {}, om: "", copiado: null });
+    const nameOf = (id, m) => { const r = rows[id]; if (r && r.n && m in r.n) return r.n[m] || ""; return (equiv[id] && equiv[id].n && equiv[id].n[m]) || ""; };
+    const omOf = (id) => { const r = rows[id]; if (r && r.omSet) return r.om || ""; return (r && r.om) || (equiv[id] && equiv[id].om) || ""; };
+
+    function badge(afix, c) {
+      if (!(afix > 0 && c > 0)) return "";
+      const d = (c - afix) / afix, pc = Math.abs(Math.round(d * 100));
+      if (d < -0.05) return `<span class="bd lo" title="La competencia está más barata que Afix">▼ ${pc}% más barato</span>`;
+      if (d > 0.05) return `<span class="bd hi" title="La competencia está más cara que Afix">▲ ${pc}% más caro</span>`;
+      return '<span class="bd eq" title="Diferencia menor a 5%">≈ similar</span>';
+    }
+    const filledCount = (id) => { const p = (rows[id] || {}).p || {}; return Object.values(p).filter((v) => v > 0).length; };
+
+    function card(pr) {
+      const r = rows[pr.id] || { p: {}, n: {} }, afix = r.p.afix, nc = filledCount(pr.id), tot = marcas().length + 1;
+      const isOpen = open.has(pr.id) || marcas().some((m) => r.p[m.id] > 0);
+      return `<div class="card pc${afix > 0 ? " filled" : ""}${isOpen ? " open" : ""}" data-id="${esc(pr.id)}">
+        <div class="pc-h"><div class="pc-t"><b>${esc(pr.nombre)}</b><small>${esc(pr.codigo || "")} · ${esc(pr.linea)}</small></div><span class="pc-st">${nc}/${tot}</span></div>
+        <div class="pc-afix"><span>Afix</span><div class="money"><span>S/</span><input data-m="afix" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="${afix > 0 ? afix : ""}" aria-label="Precio Afix" /></div></div>
+        ${r.copiado ? `<div class="copied">Copiado del viernes ${esc(r.copiado)} · revisa si cambió</div>` : ""}
+        <button class="pc-more" type="button">${isOpen ? "Ocultar competencia ▴" : "Precios de la competencia ▾"}</button>
+        <div class="pc-comp">${marcas().map((m) => {
+          const v = r.p[m.id];
+          return `<div class="cm"><div class="cm-h"><b>${esc(m.nombre)}</b><span class="bdw" data-b="${esc(m.id)}">${badge(afix, v)}</span></div>
+            <div class="cm-r${m.libre ? " otros" : ""}">
+              ${m.libre ? `<input class="tx" data-om placeholder="Marca" maxlength="40" value="${esc(omOf(pr.id))}" />` : ""}
+              <input class="tx" data-nm="${esc(m.id)}" placeholder="Producto equivalente" maxlength="80" value="${esc(nameOf(pr.id, m.id))}" />
+              <div class="money"><span>S/</span><input data-m="${esc(m.id)}" type="number" inputmode="decimal" step="0.01" min="0" placeholder="—" value="${v > 0 ? v : ""}" aria-label="Precio ${esc(m.nombre)}" /></div>
+            </div></div>`;
+        }).join("")}</div>
+      </div>`;
+    }
+
+    function renderList() {
+      if (!CFG) return;
+      const q = st.q;
+      const prods = CFG.productos.filter((p) => (!st.lin || p.linea === st.lin) && (!q || p.nombre.toLowerCase().includes(q) || String(p.codigo || "").includes(q)));
+      let html = "", cur = null;
+      prods.forEach((p) => { if (p.linea !== cur) { cur = p.linea; html += `<div class="lin-h">${esc(cur)}</div>`; } html += card(p); });
+      $("list").innerHTML = html || '<div class="empty-note">Ningún producto coincide con la búsqueda.</div>';
+      count();
+    }
+    function count() { $("nAfix").textContent = CFG.productos.filter((p) => (rows[p.id] || { p: {} }).p.afix > 0).length; }
+
+    // Edición
+    $("list").addEventListener("click", (e) => {
+      const b = e.target.closest(".pc-more"); if (!b) return;
+      const c = b.closest(".pc"), id = c.dataset.id, on = !c.classList.contains("open");
+      c.classList.toggle("open", on); on ? open.add(id) : open.delete(id);
+      b.textContent = on ? "Ocultar competencia ▴" : "Precios de la competencia ▾";
+    });
+    $("list").addEventListener("input", (e) => {
+      const t = e.target, c = t.closest(".pc"); if (!c) return;
+      const id = c.dataset.id, r = rowOf(id);
+      if (t.dataset.m) {
+        const v = parseFloat(t.value);
+        if (isFinite(v) && v > 0) r.p[t.dataset.m] = Math.round(v * 100) / 100; else delete r.p[t.dataset.m];
+        r.copiado = null;
+        const afix = r.p.afix;
+        c.querySelectorAll(".bdw").forEach((w) => (w.innerHTML = badge(afix, r.p[w.dataset.b])));
+        c.classList.toggle("filled", afix > 0);
+        c.querySelector(".pc-st").textContent = `${filledCount(id)}/${marcas().length + 1}`;
+        const cp = c.querySelector(".copied"); if (cp) cp.remove();
+        count();
+      } else if (t.dataset.nm) {
+        r.n = { ...((equiv[id] && equiv[id].n) || {}), ...r.n, [t.dataset.nm]: t.value.trim() };
+        r.nameDirty = true;
+      } else if (t.hasAttribute("data-om")) {
+        r.om = t.value.trim(); r.omSet = true; r.nameDirty = true;
+      } else return;
+      pend.add(id); setSt("Guardando…");
+      clearTimeout(timers[id]); timers[id] = setTimeout(() => save(id), 900);
+    });
+
+    function payload(id) {
+      const r = rows[id], n = {};
+      marcas().forEach((m) => { const v = nameOf(id, m.id); if (v) n[m.id] = v; });
+      return { id: `${st.sem}_${st.lug}_${id}`, semana: st.sem, lugar: st.lug, producto: id, p: r.p, n, otros_marca: omOf(id) || null, copiado: r.copiado || null };
+    }
+
+    async function save(id) {
+      clearTimeout(timers[id]); delete timers[id];
+      if (!pend.has(id)) return;
+      pend.delete(id); saving++;
+      const r = rows[id], body = payload(id);
+      try {
+        const { error } = await sb.from("caq_precios").upsert(body, { onConflict: "id" });
+        if (error) throw error;
+        if (r.nameDirty) {
+          const old = equiv[id] || { n: {}, om: "", hist: [] };
+          const changed = JSON.stringify(old.n || {}) !== JSON.stringify(body.n) || (old.om || "") !== (body.otros_marca || "");
+          if (changed) {
+            const hist = (old.hist || []).concat(Object.keys(old.n || {}).length || old.om ? [{ hasta: new Date().toISOString(), n: old.n || {}, om: old.om || "" }] : []).slice(-30);
+            const eq = { producto: id, n: body.n, om: body.otros_marca, hist, updated_at: new Date().toISOString() };
+            const q = await sb.from("caq_equiv").upsert(eq, { onConflict: "producto" });
+            if (q.error) throw q.error;
+            equiv[id] = eq;
+          }
+          r.nameDirty = false;
+        }
+        saving--;
+        if (!pend.size && !saving) setSt("✓ Guardado " + new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" }), "ok");
+        showErr("");
+      } catch (er) {
+        saving--; pend.add(id);
+        setSt("Sin guardar", "bad");
+        showErr("No se pudo guardar (" + (er.message || "sin conexión") + "). Se reintentará al seguir escribiendo; no cierres la página.");
+        timers[id] = setTimeout(() => save(id), 8000);
+      }
+    }
+    async function flush() { await Promise.all([...pend].map((id) => save(id))); }
+    window.addEventListener("beforeunload", (e) => { if (pend.size || saving) { flush(); e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+
+    async function copiar() {
+      const prev = addDays(st.sem, -7);
+      const { data, error } = await sb.from("caq_precios").select("producto,p,n,otros_marca").eq("semana", prev).eq("lugar", st.lug);
+      if (error) { showErr("No se pudo leer el viernes anterior: " + error.message); return; }
+      const src = (data || []).filter((r) => r.p && Object.keys(r.p).length);
+      if (!src.length) { alert("El viernes anterior no tiene precios en este lugar."); return; }
+      const nuevos = src.filter((r) => !((rows[r.producto] || {}).p || {}).afix && !Object.keys((rows[r.producto] || {}).p || {}).length);
+      if (!nuevos.length) { alert("Todos los productos de este viernes ya tienen precios. No se copió nada."); return; }
+      if (!confirm(`Se copiarán los precios de ${nuevos.length} producto(s) del viernes ${prev}. Los que ya llenaste no se tocan. ¿Continuar?`)) return;
+      const body = nuevos.map((r) => ({ id: `${st.sem}_${st.lug}_${r.producto}`, semana: st.sem, lugar: st.lug, producto: r.producto, p: r.p, n: r.n || {}, otros_marca: r.otros_marca, copiado: prev }));
+      setSt("Copiando…");
+      const q = await sb.from("caq_precios").upsert(body, { onConflict: "id" });
+      if (q.error) { setSt("Sin guardar", "bad"); showErr("No se pudo copiar: " + q.error.message); return; }
+      await loadRows();
+      setSt(`✓ ${nuevos.length} copiados`, "ok");
+    }
+  })();
+  </script>
+</body>
+</html>

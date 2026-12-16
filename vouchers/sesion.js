@@ -79,6 +79,15 @@
     wrap.appendChild(chip);
   }
 
+  // Campañas: Sodimac (vouchers, ruleta, precios, análisis) y Caquetá (precios de calzado)
+  const CAQ_PAGES = ["precios-caqueta.html"];
+  const campOf = (page) => (CAQ_PAGES.includes(page) ? "caqueta" : "sodimac");
+  const homeOf = (camps) => (camps.includes("sodimac") ? "index.html" : "precios-caqueta.html");
+  function avisar(perfil, admin) {
+    window.SESION_ADMIN = !!admin;
+    document.dispatchEvent(new CustomEvent("sesion", { detail: { perfil, admin: !!admin } }));
+  }
+
   function ready(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn(); }
 
   async function check() {
@@ -92,7 +101,7 @@
     if (!p) {
       // Administradores y lectores pueden ver el portal sin nombre fijo
       const rol = await c.rpc("mi_rol");
-      if (rol.data === "admin" || rol.data === "lector") { del(KEY); ready(() => { addChip("Administrador"); document.documentElement.classList.remove("ses-wait"); }); return; }
+      if (rol.data === "admin" || rol.data === "lector") { del(KEY); ready(() => { addChip("Administrador"); document.documentElement.classList.remove("ses-wait"); avisar(null, rol.data === "admin"); }); return; }
       await c.auth.signOut(); del(KEY);
       return toLogin("e=sinacceso");
     }
@@ -100,8 +109,10 @@
     set(KEY, JSON.stringify(p));
     set("v_promotora", p.nombre);
     if (p.debe_cambiar_clave) return toLogin("cambiar=1");
+    const camps = Array.isArray(p.campanas) && p.campanas.length ? p.campanas : ["sodimac"];
+    if (!camps.includes(campOf(here))) return location.replace(homeOf(camps));
     window.SESION = p;
-    ready(() => { lockForms(p.nombre); addChip(p.nombre); document.documentElement.classList.remove("ses-wait"); });
+    ready(() => { lockForms(p.nombre); addChip(p.nombre); document.documentElement.classList.remove("ses-wait"); avisar(p, false); });
   }
   check().catch(() => document.documentElement.classList.remove("ses-wait"));
 })();

@@ -15,6 +15,10 @@
 </head>
 <body>
   <style>
+    #tab-precios .prec-camp { margin: -36px 0 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 18px; }
+    #tab-precios .prec-camp label { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--purple); }
+    #tab-precios .prec-camp select { height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 700; min-width: min(100%, 360px); background: #fff; }
+    #precios-sod > .kpis:first-child, #precios-caq > .kpis:first-child, #precios-sod > .card:first-child, #precios-caq > .card:first-child, #precios-caq > style + .kpis { margin-top: 0 !important; }
     /* Rol "lector" (solo lectura): solo Registros, Indicadores y Stock premios, sin editar ni borrar */
     .rol-lector #tabs .tab[data-tab="precios"], .rol-lector #tabs .tab[data-tab="tiendas"], .rol-lector #tabs .tab[data-tab="sos"], .rol-lector #tabs .tab[data-tab="usuarios"], .rol-lector #tab-usuarios,
     .rol-lector #tab-precios, .rol-lector #tab-tiendas, .rol-lector #tab-sos,
@@ -127,7 +131,17 @@
    </section>
    <section id="tab-indicadores" class="hidden"></section>
    <section id="tab-stock" class="hidden"></section>
-   <section id="tab-precios" class="hidden"></section>
+   <section id="tab-precios" class="hidden">
+    <div class="card panel prec-camp">
+      <label for="precCamp">Reporte de precios</label>
+      <select id="precCamp">
+        <option value="sod">Sodimac · adhesivo para tuberías (Afix PVC)</option>
+        <option value="caq">Caquetá · adhesivos de calzado</option>
+      </select>
+    </div>
+    <div id="precios-sod"></div>
+    <div id="precios-caq" class="hidden"></div>
+   </section>
    <section id="tab-tiendas" class="hidden"><div id="tiendas-main"></div><div id="tiendas-ventas"></div></section>
    <section id="tab-usuarios" class="hidden"></section>
    <section id="tab-sos" class="hidden"><iframe id="sosFrame" title="Share of Shelf" style="width:100%;border:0;display:block;min-height:600px;background:transparent" scrolling="no"></iframe></section>
@@ -145,7 +159,8 @@
   <script src="stock.js?v=19"></script>
   <script src="precios-admin.js?v=27"></script>
   <script src="ventas-tiendas.js?v=31"></script>
-  <script src="usuarios-admin.js?v=1"></script>
+  <script src="usuarios-admin.js?v=2"></script>
+  <script src="caqueta-admin.js?v=1"></script>
   <script>
     (function () {
       const CFG = window.APP_CONFIG;
@@ -386,7 +401,17 @@
 
       Metrics.mount($("tab-indicadores"));
       Stock.mount($("tab-stock"));
-      PreciosAdmin.mount($("tab-precios"));
+      PreciosAdmin.mount($("precios-sod"));
+      CaqAdmin.mount($("precios-caq"));
+      let precCamp = "sod";
+      try { precCamp = sessionStorage.getItem("prec_camp") || "sod"; } catch {}
+      $("precCamp").value = precCamp;
+      const showPrecios = () => {
+        $("precios-sod").classList.toggle("hidden", precCamp !== "sod");
+        $("precios-caq").classList.toggle("hidden", precCamp !== "caq");
+        precCamp === "caq" ? CaqAdmin.show() : PreciosAdmin.show();
+      };
+      $("precCamp").onchange = (e) => { precCamp = e.target.value; try { sessionStorage.setItem("prec_camp", precCamp); } catch {} showPrecios(); };
       TiendasAdmin.mount($("tiendas-main"));
       VentasUpload.mount($("tiendas-ventas"));
       UsuariosAdmin.mount($("tab-usuarios"));
@@ -402,7 +427,7 @@
         $("tab-usuarios").classList.toggle("hidden", b.dataset.tab !== "usuarios");
         if (b.dataset.tab === "usuarios") UsuariosAdmin.show();
         if (b.dataset.tab === "sos") openSos();
-        if (b.dataset.tab === "precios") PreciosAdmin.show();
+        if (b.dataset.tab === "precios") showPrecios();
         if (b.dataset.tab === "tiendas") { TiendasAdmin.show(); VentasUpload.show(); }
         if (b.dataset.tab === "indicadores") Metrics.render();
         if (b.dataset.tab === "stock") Stock.show();

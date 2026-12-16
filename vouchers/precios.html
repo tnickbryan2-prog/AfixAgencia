@@ -39,6 +39,9 @@
     .promo-row { display: grid; grid-template-columns: 0.9fr 1.4fr; gap: 8px; }
     .warn-txt { color: #9a6a00; font-size: 12px; margin-top: -4px; display: none; }
     .sku.badpromo .warn-txt { display: block; }
+    .camp-pick { padding: 12px 16px; margin-bottom: 12px; }
+    .camp-pick label { display: block; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--purple); margin-bottom: 6px; }
+    .camp-pick select { width: 100%; height: 46px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 700; background: #fff; }
     .bar-bottom { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(29,20,36,.08); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); z-index: 20; }
     .bar-bottom .in { max-width: 560px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
     .bar-bottom .count { font-size: 13px; color: var(--muted); flex: 1; }
@@ -57,6 +60,14 @@
 
   <main class="p-wrap">
     <nav class="tabs-form"><a href="index.html">Registro</a><a href="ruleta.html">🎡 Ruleta</a><a class="active" href="precios.html">💲 Precios</a><a href="sos.html">📸 Nuevo análisis</a></nav>
+
+    <div class="card camp-pick hidden" id="campPick">
+      <label for="campSel">¿Dónde estás relevando precios?</label>
+      <select id="campSel">
+        <option value="precios.html" selected>Sodimac · adhesivo para tuberías</option>
+        <option value="precios-caqueta.html">Caquetá · adhesivos de calzado</option>
+      </select>
+    </div>
 
     <section id="formView">
       <div id="formError" class="alert alert-error hidden"></div>
@@ -93,7 +104,17 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="config.js?v=23"></script>
-  <script src="sesion.js?v=1"></script>
+  <script src="sesion.js?v=2"></script>
+  <script>
+    // Selector de campaña: visible para quien tiene Caquetá asignado o es administrador
+    document.addEventListener("sesion", (e) => {
+      const p = e.detail.perfil, ok = e.detail.admin || (p && (p.campanas || []).includes("caqueta"));
+      const box = document.getElementById("campPick");
+      if (!ok || !box) return;
+      box.classList.remove("hidden");
+      document.getElementById("campSel").onchange = (ev) => location.href = ev.target.value;
+    });
+  </script>
   <script src="api.js?v=28"></script>
   <script>
   (function () {
