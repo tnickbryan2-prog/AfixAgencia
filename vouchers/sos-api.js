@@ -9,7 +9,8 @@
   function client() {
     if (!sb) {
       if (!window.supabase) throw new Error("No se pudo cargar Supabase. Revisa tu conexión.");
-      sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+      // Un solo cliente por página (lo comparten sesion.js, api.js y sos-api.js)
+      sb = window.__sbClient || (window.__sbClient = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }));
     }
     return sb;
   }

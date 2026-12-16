@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ingresar · Portal Afix</title>
+  <meta name="theme-color" content="#74119e" />
+  <link rel="icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=23" />
+  <style>
+    body { background: #fff; }
+    .banner img { display: block; width: 100%; height: auto; aspect-ratio: 1680 / 600; object-fit: cover; }
+    .lg-wrap { max-width: 440px; margin: -28px auto 0; position: relative; padding: 0 16px 40px; }
+    .lg-card { background: #fff; border-radius: 24px; padding: 26px 22px 22px; box-shadow: 0 10px 30px rgba(29,20,36,.10); border: 1px solid var(--line); }
+    .lg-card h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.2px; }
+    .lg-card .sub { margin: 4px 0 18px; color: var(--muted); font-size: 14.5px; }
+    .lg-card .field { margin-bottom: 14px; }
+    .lg-card label { display: block; font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+    .lg-card input[type=email], .lg-card input[type=password], .lg-card input[type=text] { width: 100%; height: 50px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 16px; box-sizing: border-box; background: #fff; }
+    .lg-card input:focus { outline: 3px solid #d8b6ea; border-color: var(--purple); }
+    .pw { position: relative; }
+    .pw input { padding-right: 56px !important; }
+    .pw button { position: absolute; right: 4px; top: 3px; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+    .row-lbl { display: flex; justify-content: space-between; align-items: baseline; }
+    .row-lbl a { font-size: 13px; font-weight: 700; color: var(--purple); text-decoration: none; cursor: pointer; }
+    .lg-btn { width: 100%; height: 54px; border: 0; border-radius: 14px; background: var(--purple); color: #fff; font-size: 17px; font-weight: 800; cursor: pointer; margin-top: 4px; }
+    .lg-btn:disabled { opacity: .6; cursor: default; }
+    .lg-note { background: var(--purple-soft); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.45; color: #3b2a45; margin-top: 14px; }
+    .lg-err { background: var(--coral-soft); color: #9b2c2c; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 14px; }
+    .rules { list-style: none; padding: 0; margin: -4px 0 14px; font-size: 13.5px; display: grid; gap: 3px; }
+    .rules li { color: var(--muted); }
+    .rules li.ok { color: var(--ok); }
+    .foot { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 18px; line-height: 1.5; }
+    .foot a { color: var(--muted); }
+    @media (max-width: 700px) { .banner img { aspect-ratio: 840 / 1000; object-position: top; } }
+    @media (min-width: 701px) { .lg-wrap { margin-top: -56px; } }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="banner">
+    <picture>
+      <source media="(max-width:700px)" srcset="assets/banner-movil.webp" />
+      <img src="assets/banner-web.webp" width="1680" height="600" alt="Portal Trade Marketing Afix. Del portal a tu mostrador. Campañas y materiales para vender más." />
+    </picture>
+  </header>
+
+  <main class="lg-wrap">
+    <!-- Ingreso -->
+    <section id="vLogin" class="lg-card">
+      <h1>Hola, ingresa a tu cuenta</h1>
+      <p class="sub">Usa el correo con el que te registró Marketing.</p>
+      <div id="lgErr" class="lg-err hidden" role="alert"></div>
+      <form id="fLogin" novalidate>
+        <div class="field">
+          <label for="email">Correo</label>
+          <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="tucorreo@gmail.com" required />
+        </div>
+        <div class="field">
+          <div class="row-lbl"><label for="pass">Contraseña</label><a id="olvido" role="button" tabindex="0">¿La olvidaste?</a></div>
+          <div class="pw">
+            <input id="pass" type="password" autocomplete="current-password" placeholder="Tu contraseña" required />
+            <button type="button" data-eye="pass" aria-label="Mostrar contraseña"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+        </div>
+        <button id="bLogin" class="lg-btn" type="submit">Ingresar</button>
+      </form>
+      <div id="olvidoNota" class="lg-note hidden"><b>¿Olvidaste tu contraseña?</b> Escríbele a Marketing: te la restablece al instante y al entrar eliges una nueva.</div>
+      <div class="lg-note"><b>¿Primera vez?</b> Ingresa con la contraseña inicial que te dio Marketing. Luego el portal te pedirá crear la tuya.</div>
+    </section>
+
+    <!-- Cambio de contraseña obligatorio -->
+    <section id="vCambio" class="lg-card hidden">
+      <h1 id="cTitle">Crea tu contraseña</h1>
+      <p class="sub">Es tu primer ingreso. Elige una contraseña que solo tú conozcas.</p>
+      <div id="cErr" class="lg-err hidden" role="alert"></div>
+      <form id="fCambio" novalidate>
+        <div class="field">
+          <label for="n1">Nueva contraseña</label>
+          <div class="pw">
+            <input id="n1" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" />
+            <button type="button" data-eye="n1" aria-label="Mostrar contraseña"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="n2">Repite la contraseña</label>
+          <input id="n2" type="password" autocomplete="new-password" placeholder="Igual a la anterior" />
+        </div>
+        <ul class="rules">
+          <li id="r1">○ Al menos 8 caracteres</li>
+          <li id="r2">○ Incluye un número</li>
+          <li id="r3">○ Distinta a la contraseña con la que ingresaste</li>
+          <li id="r4">○ Las dos contraseñas coinciden</li>
+        </ul>
+        <button id="bCambio" class="lg-btn" type="submit">Guardar y entrar</button>
+      </form>
+    </section>
+
+    <p class="foot">Artecola Perú · Tus datos se usan solo para esta activación. <a href="privacidad.html">Privacidad</a></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js?v=25"></script>
+  <script>
+    (function () {
+      const CFG = window.APP_CONFIG;
+      const $ = (id) => document.getElementById(id);
+      const qs = new URLSearchParams(location.search);
+      const safeNext = () => { const n = qs.get("next") || ""; return /^[a-z0-9-]+\.html(\?[^#]*)?$/i.test(n) && !/^login\.html/i.test(n) ? n : "index.html"; };
+      const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+      const del = (k) => { try { localStorage.removeItem(k); } catch {} };
+      let usada = ""; // contraseña con la que ingresó (solo en memoria)
+      const sb = window.__sbClient = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+      const show = (v) => { $("vLogin").classList.toggle("hidden", v !== "login"); $("vCambio").classList.toggle("hidden", v !== "cambio"); };
+      const err = (id, msg) => { const e = $(id); e.textContent = msg; e.classList.toggle("hidden", !msg); };
+
+      document.querySelectorAll("[data-eye]").forEach((b) => b.addEventListener("click", () => {
+        const i = $(b.dataset.eye); const vis = i.type === "password"; i.type = vis ? "text" : "password";
+        b.setAttribute("aria-label", vis ? "Ocultar contraseña" : "Mostrar contraseña");
+      }));
+      const toggleOlvido = () => $("olvidoNota").classList.toggle("hidden");
+      $("olvido").addEventListener("click", toggleOlvido);
+      $("olvido").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleOlvido(); } });
+
+      const MSG = { sinacceso: "Tu correo no tiene acceso al portal de promotoras. Habla con Marketing.", desactivado: "Tu acceso está desactivado. Habla con Marketing." };
+      if (qs.get("e") && MSG[qs.get("e")]) err("lgErr", MSG[qs.get("e")]);
+
+      // Decide a dónde va quien ya tiene sesión
+      async function route() {
+        const r = await sb.rpc("mi_perfil");
+        if (r.error) throw new Error("No se pudo verificar tu acceso. Revisa tu conexión e inténtalo de nuevo.");
+        const p = r.data;
+        if (!p) {
+          const rol = await sb.rpc("mi_rol");
+          if (rol.data === "admin" || rol.data === "lector") { location.replace(safeNext()); return; }
+          await sb.auth.signOut();
+          throw new Error(MSG.sinacceso);
+        }
+        if (!p.activo) { await sb.auth.signOut(); throw new Error(MSG.desactivado); }
+        set("v_perfil", JSON.stringify(p));
+        set("v_promotora", p.nombre);
+        if (p.debe_cambiar_clave) { $("cTitle").textContent = "Hola, " + p.nombre.split(" ")[0] + ": crea tu contraseña"; show("cambio"); $("n1").focus(); return; }
+        location.replace(safeNext());
+      }
+
+      (async () => {
+        const { data } = await sb.auth.getSession();
+        if (data && data.session) { try { await route(); } catch (e) { err("lgErr", e.message); show("login"); } }
+      })();
+
+      $("fLogin").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err("lgErr", "");
+        const email = $("email").value.trim().toLowerCase(), pass = $("pass").value;
+        usada = pass;
+        if (!email || !pass) { err("lgErr", "Escribe tu correo y tu contraseña."); return; }
+        $("bLogin").disabled = true; $("bLogin").textContent = "Ingresando…";
+        try {
+          const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+          if (error) {
+            const m = String(error.message || "");
+            throw new Error(/invalid login/i.test(m) ? "Correo o contraseña incorrectos." : /banned/i.test(m) ? MSG.desactivado : "No se pudo ingresar: " + m);
+          }
+          await route();
+        } catch (e2) { err("lgErr", e2.message); }
+        finally { $("bLogin").disabled = false; $("bLogin").textContent = "Ingresar"; }
+      });
+
+      function rules() {
+        const a = $("n1").value, b = $("n2").value;
+        const r = { r1: a.length >= 8, r2: /\d/.test(a), r3: !!a && a !== usada, r4: !!a && a === b };
+        Object.entries(r).forEach(([id, ok]) => { const li = $(id); li.classList.toggle("ok", ok); li.textContent = (ok ? "✓ " : "○ ") + li.textContent.slice(2); });
+        return Object.values(r).every(Boolean);
+      }
+      $("n1").addEventListener("input", rules); $("n2").addEventListener("input", rules);
+
+      $("fCambio").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err("cErr", "");
+        if (!rules()) { err("cErr", "Revisa los requisitos de la contraseña."); return; }
+        $("bCambio").disabled = true; $("bCambio").textContent = "Guardando…";
+        try {
+          const { error } = await sb.auth.updateUser({ password: $("n1").value });
+          if (error) throw new Error(/different from the old/i.test(error.message) ? "La nueva contraseña debe ser distinta a la anterior." : "No se pudo guardar: " + error.message);
+          const r = await sb.rpc("clave_cambiada");
+          if (r.error) throw new Error("Se guardó la contraseña, pero no se pudo confirmar. Vuelve a ingresar.");
+          try { const p = JSON.parse(localStorage.getItem("v_perfil") || "{}"); p.debe_cambiar_clave = false; set("v_perfil", JSON.stringify(p)); } catch {}
+          location.replace(safeNext());
+        } catch (e2) { err("cErr", e2.message); }
+        finally { $("bCambio").disabled = false; $("bCambio").textContent = "Guardar y entrar"; }
+      });
+    })();
+  </script>
+</body>
+</html>

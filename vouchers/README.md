@@ -105,3 +105,12 @@ supabase/schema.sql Tabla, bucket de fotos y seguridad
 - **Precios → Historial de relevamientos:** todos los relevamientos de todas las semanas, agrupados por fecha, con filtros Desde/Hasta, Tienda y Marca. Clic en una fila → precios de ese relevamiento. **Evolución de precios por fin de semana:** precio efectivo promedio por SKU y marca en los últimos 8 fines de semana.
 - Los relevamientos de precios **no se pueden eliminar** (la política de borrado en `precios_competencia` está desactivada: `using (false)`). Los errores se corrigen con el lápiz ✎; quedan `editado_por`, `editado_at` y `valor_original`.
 - **Share of Shelf → Historial:** vistas **📅 Por fecha** (auditorías de cada día con cambio vs. la visita anterior de esa tienda), **🏬 Por tienda** (línea de tiempo de visitas con SoS y score) y **📋 Lista**; filtro de periodo con **rango de fechas**.
+
+## Login de promotoras (desde 16/12/2026)
+
+- Las páginas de registro (`index.html`, `ruleta.html`, `precios.html`, `sos.html`) exigen sesión: sin sesión llevan a `login.html`.
+- `sesion.js` comprueba la sesión, obliga a cambiar la contraseña inicial en el primer ingreso y fija el nombre de la promotora desde su usuario (ya no se elige).
+- En la base, cada registro queda firmado con `usuario_id` y el nombre real de la promotora (trigger `firma_promotora`).
+- Las promotoras **no** tienen acceso al panel: `admin.html` solo admite correos de `admin_emails` y `panel_lectores`.
+- Los usuarios se crean, restablecen y desactivan en el panel → pestaña **Usuarios** (Edge Function `usuarios-admin`). La contraseña inicial la escribe el administrador; no se guarda en el código.
+- SQL aplicado: `supabase/login_promotoras.sql`.

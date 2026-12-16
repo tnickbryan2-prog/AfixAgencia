@@ -1,0 +1,107 @@
+// =====================================================================
+//  Sesión de promotoras: las páginas de registro (vouchers, ruleta,
+//  precios, nuevo análisis) solo se usan con login propio.
+//  - Sin sesión → login.html
+//  - Contraseña inicial sin cambiar → login.html?cambiar=1
+//  - El nombre de la promotora sale de su usuario (no se elige)
+//  Cargar DESPUÉS de config.js y ANTES de api.js / sos-api.js.
+// =====================================================================
+(function () {
+  const CFG = window.APP_CONFIG || {};
+  if (CFG.DEMO) return;
+  const KEY = "v_perfil";
+  const here = location.pathname.split("/").pop() || "index.html";
+  const toLogin = (q) => location.replace("login.html?" + (q ? q + "&" : "") + "next=" + encodeURIComponent(here + location.search));
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const del = (k) => { try { localStorage.removeItem(k); } catch {} };
+
+  // Ocultar la página hasta confirmar la sesión
+  const st = document.createElement("style");
+  st.textContent = "html.ses-wait body{visibility:hidden}" +
+    ".ses-chip{display:flex;align-items:center;gap:8px;margin-left:auto;background:rgba(255,255,255,.16);border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;font-weight:700;color:#fff;max-width:60vw}" +
+    ".ses-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".ses-chip button{border:0;border-radius:999px;background:#fff;color:#74119e;font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;cursor:pointer;min-height:32px}" +
+    ".ses-fija{display:flex;align-items:center;gap:10px;background:#f3e8f8;border-radius:12px;padding:10px 12px;font-size:14px;color:#3b2a45}" +
+    ".ses-fija b{color:#1d1424}";
+  document.head.appendChild(st);
+  document.documentElement.classList.add("ses-wait");
+
+  // Perfil guardado en el celular: permite que la página arranque con el nombre correcto
+  let perfil = null;
+  try { perfil = JSON.parse(get(KEY) || "null"); } catch {}
+  if (perfil && perfil.nombre) set("v_promotora", perfil.nombre);
+
+  function client() {
+    if (!window.__sbClient) {
+      if (!window.supabase) return null;
+      window.__sbClient = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    }
+    return window.__sbClient;
+  }
+
+  // Fija el nombre en los formularios: el campo queda bloqueado y se muestra "Registras como …"
+  function lockForms(nombre) {
+    const apply = () => {
+      ["promotora", "wPromo"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.sesLocked) return;
+        if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === nombre)) el.add(new Option(nombre, nombre));
+        el.value = nombre;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        el.disabled = true;
+        el.dataset.sesLocked = "1";
+        const field = el.closest(".field") || el.closest("#f-promotora");
+        const box = document.createElement("div");
+        box.className = "ses-fija";
+        box.innerHTML = 'Registras como <b></b>';
+        box.querySelector("b").textContent = nombre;
+        if (field && field.id === "f-promotora") { field.style.display = "none"; field.after(box); }
+        else { el.style.display = "none"; el.after(box); }
+      });
+    };
+    apply();
+    new MutationObserver(apply).observe(document.body, { childList: true, subtree: true });
+  }
+
+  function addChip(nombre) {
+    const wrap = document.querySelector(".topbar .wrap");
+    if (!wrap || wrap.querySelector(".ses-chip")) return;
+    const chip = document.createElement("div");
+    chip.className = "ses-chip";
+    chip.innerHTML = '<span></span><button type="button">Salir</button>';
+    chip.querySelector("span").textContent = nombre;
+    chip.querySelector("button").onclick = async () => {
+      try { await client().auth.signOut(); } catch {}
+      del(KEY); del("v_promotora");
+      location.replace("login.html");
+    };
+    wrap.appendChild(chip);
+  }
+
+  function ready(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn(); }
+
+  async function check() {
+    const c = client();
+    if (!c) { document.documentElement.classList.remove("ses-wait"); return; }
+    const { data } = await c.auth.getSession();
+    if (!data || !data.session) { del(KEY); return toLogin(); }
+    const r = await c.rpc("mi_perfil");
+    const p = r.data;
+    if (r.error) { document.documentElement.classList.remove("ses-wait"); return; } // sin red: deja usar la página
+    if (!p) {
+      // Administradores y lectores pueden ver el portal sin nombre fijo
+      const rol = await c.rpc("mi_rol");
+      if (rol.data === "admin" || rol.data === "lector") { del(KEY); ready(() => { addChip("Administrador"); document.documentElement.classList.remove("ses-wait"); }); return; }
+      await c.auth.signOut(); del(KEY);
+      return toLogin("e=sinacceso");
+    }
+    if (!p.activo) { await c.auth.signOut(); del(KEY); return toLogin("e=desactivado"); }
+    set(KEY, JSON.stringify(p));
+    set("v_promotora", p.nombre);
+    if (p.debe_cambiar_clave) return toLogin("cambiar=1");
+    window.SESION = p;
+    ready(() => { lockForms(p.nombre); addChip(p.nombre); document.documentElement.classList.remove("ses-wait"); });
+  }
+  check().catch(() => document.documentElement.classList.remove("ses-wait"));
+})();
