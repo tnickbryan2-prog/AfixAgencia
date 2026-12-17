@@ -1,5 +1,5 @@
 // =====================================================================
-//  Panel · Ruta (beta): armar la ruta semanal de las promotoras y ver
+//  Panel · Ruta: armar la ruta semanal de las promotoras y ver
 //  sus check-ins con foto. Solo administradores.
 //  Tablas: ruta_visitas, ruta_publicacion, ruta_checkins · bucket "ruta"
 // =====================================================================
@@ -19,7 +19,8 @@
   const tol = (t) => { const [h, m] = String(t).split(":").map(Number), x = h * 60 + m + 15; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
   const ALERTAS = {
     foto_otro_dia: ["Foto de otro día", "bad"], foto_repetida: ["Foto repetida", "bad"], posible_replica: ["Posible réplica", "warn"],
-    sin_fecha_foto: ["Foto sin fecha de cámara", "muted"], foto_de_hace_horas: ["Foto tomada +1 h antes", "warn"],
+    sin_fecha_foto: ["Foto sin fecha", "bad"], foto_de_hace_horas: ["Foto tomada +1 h antes", "warn"], foto_fuera_de_hora: ["Foto no tomada en el momento", "bad"],
+    hora_celular_distinta: ["Hora del celular distinta a Perú", "bad"], zona_horaria_distinta: ["Celular sin zona horaria de Perú", "bad"],
   };
   const chipsAlerta = (c) => (c && c.alertas && c.alertas.length ? c.alertas.map((a) => `<span class="pill ${(ALERTAS[a] || ["", "muted"])[1]}" title="${esc(c.motivo || "")}">⚠ ${esc((ALERTAS[a] || [a])[0])}</span>`).join(" ") : "");
 
@@ -108,7 +109,7 @@
         .rt-beta{font-size:11px;font-weight:800;background:#74119e;color:#fff;border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:2px}
       </style>
       <div class="card panel" style="margin-top:-36px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div><h3 style="margin:0">Ruta semanal <span class="rt-beta">BETA</span></h3><div class="small muted">Solo la ven los administradores. Las promotoras la verán cuando se active su acceso beta. <a href="ruta.html" target="_blank" rel="noopener">Ver como la promotora →</a></div></div>
+        <div><h3 style="margin:0">Ruta semanal</h3><div class="small muted">Cada promotora ve solo su ruta publicada en “Mi ruta”. <a href="ruta.html" target="_blank" rel="noopener">Ver como la promotora →</a></div></div>
         <div class="rt-sub" role="tablist"><button role="tab" data-v="armar" class="${st.vista === "armar" ? "on" : ""}" aria-selected="${st.vista === "armar"}">Armar ruta</button><button role="tab" data-v="checkins" class="${st.vista === "checkins" ? "on" : ""}" aria-selected="${st.vista === "checkins"}">Check-ins</button><button role="tab" data-v="historial" class="${st.vista === "historial" ? "on" : ""}" aria-selected="${st.vista === "historial"}">Historial</button></div>
       </div>`;
   }
@@ -215,7 +216,7 @@
         <div class="card panel" style="flex:1 1 300px">
           ${fsel ? `<h3 style="margin:0 0 10px">Foto de ${esc(fp ? fp.nombre : "")}</h3>
             <img class="rt-big" src="${esc(URLS[fsel.foto_path] || "")}" alt="Foto del check-in">
-            <div class="small" style="margin:10px 0;display:grid;gap:3px"><span><b>Tienda:</b> ${esc(fv ? fv.tienda : "")}</span><span><b>Check-in:</b> ${esc(fDT(fsel.fecha_hora))} · turno ${hm(fv && fv.hora_inicio)}</span><span><b>Foto tomada:</b> ${fsel.foto_fecha ? esc(fDT(fsel.foto_fecha)) + (fsel.foto_fuente === "exif" ? " (cámara)" : " (archivo)") : "sin fecha"}</span>${fsel.validacion ? `<span><b>${fsel.validacion === "ok" ? "Validada" : "Rechazada"}</b> por ${esc(fsel.validado_por || "")}${fsel.motivo ? " · " + esc(fsel.motivo) : ""}</span>` : ""}${fsel.replica_de ? `<span><b>Parecida a:</b> check-in #${fsel.replica_de}</span>` : ""}<span>${chipsAlerta(fsel)}</span></div>
+            <div class="small" style="margin:10px 0;display:grid;gap:3px"><span><b>Tienda:</b> ${esc(fv ? fv.tienda : "")}</span><span><b>Check-in:</b> ${esc(fDT(fsel.fecha_hora))} · turno ${hm(fv && fv.hora_inicio)}</span><span><b>Hora del celular:</b> ${fsel.hora_celular ? esc(hLima(fsel.hora_celular)) : "—"}${fsel.desfase_seg != null ? ` · diferencia con Perú ${Math.abs(fsel.desfase_seg) < 60 ? fsel.desfase_seg + " s" : Math.round(fsel.desfase_seg / 60) + " min"}` : ""}${fsel.zona_celular ? " · " + esc(fsel.zona_celular) : ""}</span><span><b>Foto tomada:</b> ${fsel.foto_fecha ? esc(fDT(fsel.foto_fecha)) + (fsel.foto_fuente === "exif" ? " (cámara)" : " (archivo)") : "sin fecha"}</span>${fsel.validacion ? `<span><b>${fsel.validacion === "ok" ? "Validada" : "Rechazada"}</b> por ${esc(fsel.validado_por || "")}${fsel.motivo ? " · " + esc(fsel.motivo) : ""}</span>` : ""}${fsel.replica_de ? `<span><b>Parecida a:</b> check-in #${fsel.replica_de}</span>` : ""}<span>${chipsAlerta(fsel)}</span></div>
             <div style="display:flex;gap:8px"><button class="btn btn-primary" style="flex:1;background:#1f7a45" data-val="ok">Validar foto</button><button class="btn btn-ghost" style="flex:1;color:#b42f2f" data-val="rechazada">No válida</button></div>
             <div class="small muted" style="margin-top:8px">Si la marcas como no válida, la promotora puede repetir el check-in.</div>`
           : `<h3 style="margin:0 0 6px">Foto del check-in</h3><div class="muted">Haz clic en una foto de la tabla para verla grande y validarla.</div>`}
@@ -304,7 +305,7 @@
       msg = `✓ ${nuevos.length} día(s) copiados. Revisa y publica.`; await load();
     };
     q("#rtPub").onclick = async (e) => {
-      if (!confirm(PUB ? "¿Publicar los cambios de esta semana?" : "¿Publicar la ruta de esta semana? Las promotoras con acceso beta la verán en “Mi ruta”.")) return;
+      if (!confirm(PUB ? "¿Publicar los cambios de esta semana?" : "¿Publicar la ruta de esta semana? Cada promotora la verá en “Mi ruta”.")) return;
       e.target.disabled = true;
       const u = await sb().auth.getUser();
       const { error } = await sb().from("ruta_publicacion").upsert({ semana: st.sem, publicada_at: new Date().toISOString(), publicada_por: u.data && u.data.user ? u.data.user.email : null }, { onConflict: "semana" });

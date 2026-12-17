@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#74119E" />
-  <title>Mi ruta · Afix (beta)</title>
+  <title>Mi ruta · Afix</title>
   <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
@@ -66,7 +66,7 @@
   <header class="topbar">
     <div class="wrap">
       <div class="brand-mark">A</div>
-      <div><h1>Mi ruta <span class="beta">BETA</span></h1><p id="sub">Tu semana de visitas</p></div>
+      <div><h1>Mi ruta</h1><p id="sub">Tu semana de visitas</p></div>
     </div>
   </header>
 
@@ -135,13 +135,13 @@
     const toMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
     const DOW = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
 
-    let meta = {}; let sb = null, admin = false, uid = null, nombre = "", st = { sem: lunesDe(limaNow().fecha), sel: null }, V = [], C = {}, pub = false, foto = null, geo = null, visitaCk = null;
+    let meta = {}, RELOJ = { ok: null, msg: "" }; let sb = null, admin = false, uid = null, nombre = "", st = { sem: lunesDe(limaNow().fecha), sel: null }, V = [], C = {}, pub = false, foto = null, geo = null, visitaCk = null;
 
     function showErr(m) { $("err").textContent = m || ""; $("err").classList.toggle("hidden", !m); if (m) window.scrollTo({ top: 0, behavior: "smooth" }); }
 
     document.addEventListener("sesion", async (e) => {
       const p = e.detail.perfil; admin = e.detail.admin;
-      if (!admin && !(p && p.beta)) { location.replace("index.html"); return; }
+      if (!admin && !p) { location.replace("index.html"); return; }
       sb = window.__sbClient;
       const { data } = await sb.auth.getUser();
       uid = data && data.user ? data.user.id : null; nombre = p ? p.nombre : "";
@@ -174,8 +174,26 @@
         const c = await sb.from("ruta_checkins").select("id,visita_id,fecha_hora,tarde,minutos_tarde,foto_path,validacion,motivo").in("visita_id", V.map((x) => x.id)).order("fecha_hora");
         (c.data || []).forEach((x) => { C[x.visita_id] = x; });
       }
+      await revisarReloj();
       $("sub").textContent = admin ? `Vista previa · ${nombre}` + (pub ? "" : " · semana sin publicar") : "Tu semana de visitas";
       render();
+    }
+
+    // El check-in usa la hora del celular: debe ser la hora de Perú (±5 min) y con zona horaria de Perú
+    const zonaCel = () => { const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || ""); return tz === "America/Lima" ? tz : new Date().getTimezoneOffset() === 300 ? "UTC-05:00" : tz || "desconocida"; };
+    async function revisarReloj() {
+      try {
+        const t0 = Date.now(); const r = await sb.rpc("hora_servidor"); const t1 = Date.now();
+        if (r.error || !r.data) { RELOJ = { ok: null, msg: "" }; return RELOJ; }
+        const serv = new Date(r.data).getTime() + (t1 - t0) / 2, des = Math.round((Date.now() - serv) / 1000);
+        const hPeru = new Date(serv).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+        const hCel = new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false });
+        const z = zonaCel();
+        if (z !== "America/Lima" && z !== "UTC-05:00") RELOJ = { ok: false, msg: `Tu celular no está con la hora de Perú (zona ${z}). En Ajustes → Fecha y hora, activa la zona horaria automática o elige Lima.` };
+        else if (Math.abs(des) > 300) RELOJ = { ok: false, msg: `La hora de tu celular (${hCel}) no coincide con la hora de Perú (${hPeru}). En Ajustes → Fecha y hora, activa "Fecha y hora automáticas".` };
+        else RELOJ = { ok: true, msg: "" };
+      } catch { RELOJ = { ok: null, msg: "" }; }
+      return RELOJ;
     }
 
     function estado(v) {
@@ -216,10 +234,11 @@
         ${v && v.nota ? `<div class="nota"><b>Nota de Marketing:</b> ${esc(v.nota)}</div>` : ""}
         ${c && c.validacion !== "rechazada" ? `<div class="hecho"><img id="thumb" alt="Foto del check-in" /><div><b>Check-in a las ${esc(e.h || "")} · ${c.tarde ? `tardanza de ${c.minutos_tarde} min` : "puntual"}</b><br>${c.validacion === "ok" ? "Foto validada por Marketing ✓" : "Foto enviada · Marketing ya la ve"}</div></div>` : ""}
         ${c && c.validacion === "rechazada" ? `<div class="nota"><b>Check-in no válido:</b> ${esc(c.motivo || "Marketing marcó tu foto como no válida.")} Vuelve a hacer el check-in con una foto nueva tomada ahora.</div>` : ""}
-        ${puede ? `<div class="cta">${admin ? `<button class="btn btn-primary" disabled>Hacer check-in con foto</button><div class="small muted">Vista de administrador: el check-in lo hace la promotora desde su celular.</div>` : abierto ? `<button class="btn btn-primary" id="goCk" type="button">📷 Hacer check-in con foto</button>` : `<button class="btn btn-primary" disabled>Check-in desde las ${String(Math.floor(abre / 60)).padStart(2, "0")}:${String(abre % 60).padStart(2, "0")}</button>`}</div>` : ""}
+        ${puede ? `<div class="cta">${admin ? `<button class="btn btn-primary" disabled>Hacer check-in con foto</button><div class="small muted">Vista de administrador: el check-in lo hace la promotora desde su celular.</div>` : abierto ? (RELOJ.ok === false ? `<button class="btn btn-primary" disabled>📷 Hacer check-in con foto</button><div class="nota"><b>No se puede hacer check-in:</b> ${esc(RELOJ.msg)}</div><button class="btn btn-ghost" id="reReloj" type="button">Ya lo corregí, revisar de nuevo</button>` : `<button class="btn btn-primary" id="goCk" type="button">📷 Hacer check-in con foto</button>`) : `<button class="btn btn-primary" disabled>Check-in desde las ${String(Math.floor(abre / 60)).padStart(2, "0")}:${String(abre % 60).padStart(2, "0")}</button>`}</div>` : ""}
       </div>`;
       if (c && c.validacion !== "rechazada" && c.foto_path) sb.storage.from("ruta").createSignedUrl(c.foto_path, 600).then(({ data }) => { const t = $("thumb"); if (t && data) t.src = data.signedUrl; });
       const go = $("goCk"); if (go) go.onclick = () => { visitaCk = v; $("cam").value = ""; $("cam").click(); };
+      const rr = $("reReloj"); if (rr) rr.onclick = async () => { rr.disabled = true; await revisarReloj(); render(); };
 
       $("list").innerHTML = dias.map((d, i) => { const x = by[d], ee = estado(x); return `<button type="button" class="row${d === st.sel ? " on" : ""}" data-d="${d}"><span class="d">${DOW[i]}<b>${fmt(d, { day: "numeric" })}</b></span><span class="t"><b>${x ? (x.tienda ? esc(corto(x.tienda)) : "Descanso") : "—"}</b><span>${x && x.tienda ? `${hm(x.hora_inicio)} – ${hm(x.hora_fin)}` : x ? "Día libre" : "Sin asignar"}</span></span><span class="chip c-${ee.k}">${esc(ee.t)}</span></button>`; }).join("");
       $("list").onclick = (ev) => { const b = ev.target.closest(".row"); if (b) { st.sel = b.dataset.d; render(); window.scrollTo({ top: 0, behavior: "smooth" }); } };
@@ -233,12 +252,18 @@
       let info;
       try { [foto, info] = await Promise.all([prepararFoto(f, visitaCk.tienda), datosFoto(f)]); } catch (er) { showErr("No se pudo leer la foto. Intenta de nuevo."); return; }
       meta = { ...info, foto_phash: foto.phash };
+      // La foto debe tener fecha y haberse tomado ahora (máx. 30 min antes), si no, no se procede
+      const edad = meta.foto_fecha ? (Date.now() - new Date(meta.foto_fecha).getTime()) / 60000 : null;
+      if (edad == null || edad > 30 || edad < -5) {
+        showErr(edad == null ? "La foto no tiene fecha y hora. Tómala con la cámara en este momento." : `Esta foto se tomó ${new Date(meta.foto_fecha).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" })}. El check-in necesita una foto tomada ahora con la cámara.`);
+        foto = null; return;
+      }
       const hoyF = limaNow().fecha;
       const diaFoto = meta.foto_fecha ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date(meta.foto_fecha)) : null;
       if (diaFoto && diaFoto !== hoyF) showErr(`Esta foto no es de hoy (es del ${diaFoto.split("-").reverse().join("/")}). Toma una foto nueva con la cámara; si la envías, el check-in quedará rechazado.`);
       $("ckImg").src = URL.createObjectURL(foto.blob);
       $("ckTienda").textContent = corto(visitaCk.tienda);
-      $("ckHora").textContent = limaNow().hm + " (se registra la hora del servidor)";
+      $("ckHora").textContent = new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false }) + " · hora de tu celular (Perú) ✓";
       $("ckTurno").textContent = `${hm(visitaCk.hora_inicio)} – ${hm(visitaCk.hora_fin)}`;
       $("main").classList.add("hidden"); $("ckView").classList.remove("hidden"); window.scrollTo({ top: 0 });
       geo = null; $("ckGeo").textContent = "Buscando…";
@@ -317,10 +342,13 @@
     $("ckSend").onclick = async () => {
       const btn = $("ckSend"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Enviando…';
       try {
+        if (!foto) throw new Error("Toma la foto con la cámara para hacer el check-in.");
+        const rel = await revisarReloj();
+        if (rel.ok === false) throw new Error(rel.msg);
         const path = `${uid}/${visitaCk.fecha}_${visitaCk.id}_${Date.now()}.jpg`;
         const up = await sb.storage.from("ruta").upload(path, foto.blob, { contentType: "image/jpeg", upsert: false });
         if (up.error) throw up.error;
-        const ins = await sb.from("ruta_checkins").insert({ visita_id: visitaCk.id, foto_path: path, ...(geo || {}), ...meta }).select("fecha_hora,tarde,minutos_tarde,validacion,motivo").single();
+        const ins = await sb.from("ruta_checkins").insert({ visita_id: visitaCk.id, foto_path: path, ...(geo || {}), ...meta, hora_celular: new Date().toISOString(), zona_celular: zonaCel() }).select("fecha_hora,tarde,minutos_tarde,validacion,motivo").single();
         if (ins.error) throw ins.error;
         if (ins.data.validacion === "rechazada") { showErr("Check-in no válido: " + (ins.data.motivo || "la foto no pasó el control.")); return; }
         const h = new Date(ins.data.fecha_hora).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });

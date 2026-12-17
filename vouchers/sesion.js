@@ -85,7 +85,7 @@
   const CAQ_PAGES = ["precios-caqueta.html"];
   const campOf = (page) => (CAQ_PAGES.includes(page) ? "caqueta" : "sodimac");
   const homeOf = (camps) => (camps.includes("sodimac") ? "index.html" : "precios-caqueta.html");
-  // Ruta (beta): pestaña visible solo para administradores y promotoras marcadas como beta
+  // Ruta: pestaña visible para administradores y promotoras de Sodimac
   function tabRuta(ok) {
     if (!ok) return;
     document.querySelectorAll(".tabs-form").forEach((nav) => {
@@ -100,7 +100,7 @@
     });
   }
   function avisar(perfil, admin) {
-    tabRuta(!!admin || !!(perfil && perfil.beta));
+    tabRuta(!!admin || !!(perfil && (perfil.campanas || ["sodimac"]).includes("sodimac")));
     window.SESION_ADMIN = !!admin;
     document.dispatchEvent(new CustomEvent("sesion", { detail: { perfil, admin: !!admin } }));
   }
@@ -128,7 +128,6 @@
     if (p.debe_cambiar_clave) return toLogin("cambiar=1");
     const camps = Array.isArray(p.campanas) && p.campanas.length ? p.campanas : ["sodimac"];
     if (!camps.includes(campOf(here))) return location.replace(homeOf(camps));
-    if (here === "ruta.html" && !p.beta) return location.replace(homeOf(camps));
     window.SESION = p;
     ready(() => { lockForms(p.nombre); addChip(p.nombre); document.documentElement.classList.remove("ses-wait"); avisar(p, false); });
   }

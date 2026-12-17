@@ -1,0 +1,8 @@
+-- Aplicada el 17/12/2026 (migración ruta_hora_celular_lanzamiento):
+-- * ruta_checkins: hora_celular, zona_celular, desfase_seg, hora_servidor
+-- * public.hora_servidor(): hora oficial para comparar el reloj del celular
+-- * private.ruta_promotora(): toda promotora activa con campaña Sodimac (fin de la beta)
+-- * private.ruta_checkin_reglas(): el check-in marca la hora del celular si coincide con Perú (±5 min,
+--   zona America/Lima o UTC-05:00); foto obligatoria con fecha, del mismo día y tomada como máximo 30 min antes;
+--   si algo falla, el check-in queda rechazado por el sistema con su motivo.
+-- El texto completo de las funciones está en la base de datos (pg_get_functiondef).
