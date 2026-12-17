@@ -131,10 +131,11 @@
     const lunesDe = (iso) => { const dow = new Date(iso + "T12:00:00Z").getUTCDay(); return addDays(iso, -((dow + 6) % 7)); };
     const fmt = (iso, o) => new Intl.DateTimeFormat("es-PE", { timeZone: "UTC", ...o }).format(new Date(iso + "T12:00:00Z"));
     const hm = (t) => (t ? String(t).slice(0, 5) : "");
+    const tol = (t) => { const m = toMin(t) + 15; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
     const toMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
     const DOW = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
 
-    let sb = null, admin = false, uid = null, nombre = "", st = { sem: lunesDe(limaNow().fecha), sel: null }, V = [], C = {}, pub = false, foto = null, geo = null, visitaCk = null;
+    let meta = {}; let sb = null, admin = false, uid = null, nombre = "", st = { sem: lunesDe(limaNow().fecha), sel: null }, V = [], C = {}, pub = false, foto = null, geo = null, visitaCk = null;
 
     function showErr(m) { $("err").textContent = m || ""; $("err").classList.toggle("hidden", !m); if (m) window.scrollTo({ top: 0, behavior: "smooth" }); }
 
@@ -170,7 +171,7 @@
       V = v.data || []; pub = !!p.data;
       C = {};
       if (V.length) {
-        const c = await sb.from("ruta_checkins").select("id,visita_id,fecha_hora,tarde,minutos_tarde,foto_path,validacion").in("visita_id", V.map((x) => x.id)).order("fecha_hora");
+        const c = await sb.from("ruta_checkins").select("id,visita_id,fecha_hora,tarde,minutos_tarde,foto_path,validacion,motivo").in("visita_id", V.map((x) => x.id)).order("fecha_hora");
         (c.data || []).forEach((x) => { C[x.visita_id] = x; });
       }
       $("sub").textContent = admin ? `Vista previa · ${nombre}` + (pub ? "" : " · semana sin publicar") : "Tu semana de visitas";
@@ -182,8 +183,8 @@
       if (!v) return { k: "off", t: "Sin visita" };
       if (!v.tienda) return { k: "off", t: "Descanso" };
       const c = C[v.id];
-      if (c && c.validacion === "rechazada") return { k: "bad", t: "Foto rechazada" };
-      if (c) { const h = new Date(c.fecha_hora).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" }); return c.tarde ? { k: "late", t: "Tarde · " + h, h } : { k: "ok", t: "✓ " + h, h }; }
+      if (c && c.validacion === "rechazada") return { k: "bad", t: "Repite el check-in" };
+      if (c) { const h = new Date(c.fecha_hora).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" }); return c.tarde ? { k: "late", t: `Tardanza · ${h}`, h } : { k: "ok", t: "✓ Puntual · " + h, h }; }
       if (v.fecha < hoy.fecha) return { k: "bad", t: "Sin check-in" };
       if (v.fecha === hoy.fecha) return { k: "hoy", t: "Hoy · pendiente" };
       return { k: "next", t: "Programado" };
@@ -211,10 +212,10 @@
       $("sel").innerHTML = `<div class="card sel${st.sel === hoy ? " hoy" : ""}">
         <div class="sel-top"><span class="sel-lbl">${st.sel === hoy ? "Hoy · " : ""}${esc(fmt(st.sel, { weekday: "long", day: "numeric", month: "short" }))}</span><span class="chip c-${e.k}">${esc(e.t)}</span></div>
         <h2>${v ? (v.tienda ? esc(v.tienda) : "Descanso") : "Sin visita asignada"}</h2>
-        ${v && v.tienda ? `<div class="meta"><span>🕘 Turno ${hm(v.hora_inicio)} – ${hm(v.hora_fin)} · check-in desde ${String(Math.floor(abre / 60)).padStart(2, "0")}:${String(abre % 60).padStart(2, "0")}</span></div>` : ""}
+        ${v && v.tienda ? `<div class="meta"><span>🕘 Ingreso ${hm(v.hora_inicio)} · salida ${hm(v.hora_fin)}</span><span>⏱ Puntual hasta las ${tol(v.hora_inicio)} (15 min de tolerancia)</span></div>` : ""}
         ${v && v.nota ? `<div class="nota"><b>Nota de Marketing:</b> ${esc(v.nota)}</div>` : ""}
-        ${c && c.validacion !== "rechazada" ? `<div class="hecho"><img id="thumb" alt="Foto del check-in" /><div><b>Check-in a las ${esc(e.h || "")}${c.tarde ? ` · ${c.minutos_tarde} min tarde` : ""}</b><br>${c.validacion === "ok" ? "Foto validada por Marketing ✓" : "Foto enviada · Marketing ya la ve"}</div></div>` : ""}
-        ${c && c.validacion === "rechazada" ? `<div class="nota">Marketing marcó tu foto como no válida. Vuelve a hacer el check-in con una foto donde se vea la tienda.</div>` : ""}
+        ${c && c.validacion !== "rechazada" ? `<div class="hecho"><img id="thumb" alt="Foto del check-in" /><div><b>Check-in a las ${esc(e.h || "")} · ${c.tarde ? `tardanza de ${c.minutos_tarde} min` : "puntual"}</b><br>${c.validacion === "ok" ? "Foto validada por Marketing ✓" : "Foto enviada · Marketing ya la ve"}</div></div>` : ""}
+        ${c && c.validacion === "rechazada" ? `<div class="nota"><b>Check-in no válido:</b> ${esc(c.motivo || "Marketing marcó tu foto como no válida.")} Vuelve a hacer el check-in con una foto nueva tomada ahora.</div>` : ""}
         ${puede ? `<div class="cta">${admin ? `<button class="btn btn-primary" disabled>Hacer check-in con foto</button><div class="small muted">Vista de administrador: el check-in lo hace la promotora desde su celular.</div>` : abierto ? `<button class="btn btn-primary" id="goCk" type="button">📷 Hacer check-in con foto</button>` : `<button class="btn btn-primary" disabled>Check-in desde las ${String(Math.floor(abre / 60)).padStart(2, "0")}:${String(abre % 60).padStart(2, "0")}</button>`}</div>` : ""}
       </div>`;
       if (c && c.validacion !== "rechazada" && c.foto_path) sb.storage.from("ruta").createSignedUrl(c.foto_path, 600).then(({ data }) => { const t = $("thumb"); if (t && data) t.src = data.signedUrl; });
@@ -229,8 +230,13 @@
       const f = $("cam").files && $("cam").files[0];
       if (!f || !visitaCk) return;
       showErr("");
-      try { foto = await prepararFoto(f, visitaCk.tienda); } catch (er) { showErr("No se pudo leer la foto. Intenta de nuevo."); return; }
-      $("ckImg").src = URL.createObjectURL(foto);
+      let info;
+      try { [foto, info] = await Promise.all([prepararFoto(f, visitaCk.tienda), datosFoto(f)]); } catch (er) { showErr("No se pudo leer la foto. Intenta de nuevo."); return; }
+      meta = { ...info, foto_phash: foto.phash };
+      const hoyF = limaNow().fecha;
+      const diaFoto = meta.foto_fecha ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date(meta.foto_fecha)) : null;
+      if (diaFoto && diaFoto !== hoyF) showErr(`Esta foto no es de hoy (es del ${diaFoto.split("-").reverse().join("/")}). Toma una foto nueva con la cámara; si la envías, el check-in quedará rechazado.`);
+      $("ckImg").src = URL.createObjectURL(foto.blob);
       $("ckTienda").textContent = corto(visitaCk.tienda);
       $("ckHora").textContent = limaNow().hm + " (se registra la hora del servidor)";
       $("ckTurno").textContent = `${hm(visitaCk.hora_inicio)} – ${hm(visitaCk.hora_fin)}`;
@@ -243,6 +249,40 @@
     };
     $("ckCancel").onclick = () => { $("ckView").classList.add("hidden"); $("main").classList.remove("hidden"); showErr(""); };
     $("ckRetry").onclick = () => { $("cam").value = ""; $("cam").click(); };
+
+    // Datos para detectar fotos de otro día o repetidas
+    async function datosFoto(file) {
+      const buf = await file.arrayBuffer();
+      let sha = null;
+      try { sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join(""); } catch {}
+      const ex = exifFecha(buf);
+      const fecha = ex || (file.lastModified ? new Date(file.lastModified).toISOString() : null);
+      return { foto_sha256: sha, foto_fecha: fecha, foto_fuente: ex ? "exif" : file.lastModified ? "archivo" : "ninguna" };
+    }
+    function exifFecha(buf) {
+      try {
+        const dv = new DataView(buf);
+        if (dv.getUint16(0) !== 0xffd8) return null;
+        let off = 2;
+        while (off < Math.min(dv.byteLength - 10, 262144)) {
+          const mk = dv.getUint16(off), len = dv.getUint16(off + 2);
+          if (mk === 0xffe1 && dv.getUint32(off + 4) === 0x45786966) {
+            const t = off + 10, le = dv.getUint16(t) === 0x4949;
+            const g16 = (o) => dv.getUint16(t + o, le), g32 = (o) => dv.getUint32(t + o, le);
+            const str = (o, n) => { let s = ""; for (let i = 0; i < n - 1 && t + o + i < dv.byteLength; i++) s += String.fromCharCode(dv.getUint8(t + o + i)); return s; };
+            const tags = {};
+            const ifd = (o, depth) => { if (depth > 2 || t + o + 2 > dv.byteLength) return; const n = g16(o); for (let i = 0; i < n; i++) { const e = o + 2 + i * 12, tag = g16(e); if (tag === 0x9003 || tag === 0x9004 || tag === 0x0132) tags[tag] = str(g32(e + 8), g32(e + 4)); if (tag === 0x8769) ifd(g32(e + 8), depth + 1); } };
+            ifd(g32(4), 0);
+            const s = tags[0x9003] || tags[0x9004] || tags[0x0132];
+            const m = s && s.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+            return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}-05:00`).toISOString() : null;
+          }
+          if ((mk & 0xff00) !== 0xff00) break;
+          off += 2 + len;
+        }
+      } catch {}
+      return null;
+    }
 
     function prepararFoto(file, tienda) {
       return new Promise((res, rej) => {
@@ -259,7 +299,14 @@
           const tw = g.measureText(t).width;
           g.fillStyle = "rgba(29,20,36,.72)"; g.fillRect(10, h - fs * 1.9 - 10, tw + fs, fs * 1.9);
           g.fillStyle = "#fff"; g.fillText(t, 10 + fs / 2, h - 10 - fs * 0.6);
-          cv.toBlob((b) => (b ? res(b) : rej()), "image/jpeg", 0.82);
+          // Huella visual (dHash 64 bits) de la foto original, antes del sello
+          const hc = document.createElement("canvas"); hc.width = 9; hc.height = 8;
+          const hg = hc.getContext("2d"); hg.drawImage(img, 0, 0, 9, 8);
+          const px = hg.getImageData(0, 0, 9, 8).data, gr = (x, y) => { const i = (y * 9 + x) * 4; return px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114; };
+          let bits = 0n; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits = (bits << 1n) | (gr(x, y) < gr(x + 1, y) ? 1n : 0n);
+          if (bits >= 1n << 63n) bits -= 1n << 64n;
+          const util = bits !== 0n && bits !== -1n; // una imagen lisa no sirve para comparar
+          cv.toBlob((b) => (b ? res({ blob: b, phash: util ? bits.toString() : null }) : rej()), "image/jpeg", 0.82);
           URL.revokeObjectURL(img.src);
         };
         img.onerror = rej;
@@ -271,12 +318,13 @@
       const btn = $("ckSend"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Enviando…';
       try {
         const path = `${uid}/${visitaCk.fecha}_${visitaCk.id}_${Date.now()}.jpg`;
-        const up = await sb.storage.from("ruta").upload(path, foto, { contentType: "image/jpeg", upsert: false });
+        const up = await sb.storage.from("ruta").upload(path, foto.blob, { contentType: "image/jpeg", upsert: false });
         if (up.error) throw up.error;
-        const ins = await sb.from("ruta_checkins").insert({ visita_id: visitaCk.id, foto_path: path, ...(geo || {}) }).select("fecha_hora,tarde,minutos_tarde").single();
+        const ins = await sb.from("ruta_checkins").insert({ visita_id: visitaCk.id, foto_path: path, ...(geo || {}), ...meta }).select("fecha_hora,tarde,minutos_tarde,validacion,motivo").single();
         if (ins.error) throw ins.error;
+        if (ins.data.validacion === "rechazada") { showErr("Check-in no válido: " + (ins.data.motivo || "la foto no pasó el control.")); return; }
         const h = new Date(ins.data.fecha_hora).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
-        $("okText").textContent = `${corto(visitaCk.tienda)} · ${h} · ${ins.data.tarde ? ins.data.minutos_tarde + " min tarde" : "a tiempo"}. Marketing ya ve tu llegada y la foto.`;
+        $("okText").textContent = `${corto(visitaCk.tienda)} · ${h} · ${ins.data.tarde ? "tardanza de " + ins.data.minutos_tarde + " min" : "puntual"}. Marketing ya ve tu llegada y la foto.`;
         $("ckView").classList.add("hidden"); $("okView").classList.remove("hidden");
       } catch (er) {
         showErr((er && er.message) || "No se pudo registrar el check-in. Revisa tu conexión.");
