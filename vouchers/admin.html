@@ -15,6 +15,8 @@
 </head>
 <body>
   <style>
+    .rol-lector.ruta-gestor #tabs .tab[data-tab="ruta"] { display: revert !important; }
+    .rol-lector.ruta-gestor #tab-ruta:not(.hidden) { display: block !important; }
     #tab-precios .prec-camp { margin: -36px 0 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 18px; }
     #tab-precios .prec-camp label { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--purple); }
     #tab-precios .prec-camp select { height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 700; min-width: min(100%, 360px); background: #fff; }
@@ -163,7 +165,7 @@
   <script src="ventas-tiendas.js?v=31"></script>
   <script src="usuarios-admin.js?v=2"></script>
   <script src="caqueta-admin.js?v=1"></script>
-  <script src="ruta-admin.js?v=2"></script>
+  <script src="ruta-admin.js?v=3"></script>
   <script>
     (function () {
       const CFG = window.APP_CONFIG;
@@ -206,6 +208,12 @@
         }
         const lector = role === "lector";
         document.body.classList.toggle("rol-lector", lector);
+        // Coordinadora de ruta (lectora con acceso a Ruta): ve también la pestaña Ruta
+        let gestorRuta = false;
+        if (lector) { try { const g = await API.client().rpc("es_ruta_gestor"); gestorRuta = g.data === true; } catch {} }
+        document.body.classList.toggle("ruta-gestor", gestorRuta);
+        if (gestorRuta && !LECTOR_TABS.includes("ruta")) LECTOR_TABS.push("ruta");
+        if (!gestorRuta && LECTOR_TABS.includes("ruta")) LECTOR_TABS.splice(LECTOR_TABS.indexOf("ruta"), 1);
         $("roleBadge").classList.toggle("hidden", !lector);
         if (lector) {
           const act = document.querySelector("#tabs .tab.active");

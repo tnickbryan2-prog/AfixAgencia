@@ -145,8 +145,12 @@
 
     document.addEventListener("sesion", async (e) => {
       const p = e.detail.perfil; admin = e.detail.admin;
-      if (!admin && !p) { location.replace("index.html"); return; }
       sb = window.__sbClient;
+      if (!admin && !p) {
+        // Coordinadora de ruta: vista previa igual que un administrador
+        try { const g = await sb.rpc("es_ruta_gestor"); admin = g.data === true; } catch {}
+        if (!admin) { location.replace("index.html"); return; }
+      }
       const { data } = await sb.auth.getUser();
       uid = data && data.user ? data.user.id : null; nombre = p ? p.nombre : "";
       const hoy = limaNow().fecha, l0 = lunesDe(hoy);
@@ -154,7 +158,7 @@
       $("wkSel").onchange = () => { st.sem = $("wkSel").value; st.sel = null; load(); };
       if (admin) {
         $("prevBox").classList.remove("hidden");
-        const r = await sb.rpc("admin_usuarios");
+        const r = await sb.rpc("ruta_promotoras");
         const us = (r.data || []).filter((u) => u.activo);
         $("prevSel").innerHTML = us.map((u) => `<option value="${esc(u.user_id)}">${esc(u.nombre)}</option>`).join("") || "<option value=''>No hay promotoras</option>";
         uid = us.length ? us[0].user_id : null; nombre = us.length ? us[0].nombre : "";

@@ -34,7 +34,7 @@
     loading = true; err = ""; render();
     try {
       if (!P.length) {
-        const r = await sb().rpc("admin_usuarios");
+        const r = await sb().rpc("ruta_promotoras");
         if (r.error) throw r.error;
         P = (r.data || []).filter((u) => u.activo && (u.campanas || ["sodimac"]).includes("sodimac"));
       }
@@ -342,7 +342,7 @@
   async function loadHist() {
     H = null; render();
     try {
-      if (!P.length) { const r = await sb().rpc("admin_usuarios"); if (r.error) throw r.error; P = (r.data || []).filter((u) => (u.campanas || ["sodimac"]).includes("sodimac")); }
+      if (!P.length) { const r = await sb().rpc("ruta_promotoras"); if (r.error) throw r.error; P = (r.data || []).filter((u) => (u.campanas || ["sodimac"]).includes("sodimac")); }
       try { await sb().rpc("ruta_cerrar_refrigerios"); } catch {}
       const [v, c, l, rf] = await Promise.all([
         sb().from("ruta_visitas").select("id,fecha,orden,user_id,tienda,hora_inicio,hora_fin").order("fecha"),

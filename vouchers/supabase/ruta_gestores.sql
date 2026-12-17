@@ -1,0 +1,5 @@
+-- Aplicada el 17/12/2026 (migración ruta_gestores):
+-- * ruta_gestores(email, nombre): coordinadoras de ruta (solo administradores la editan)
+-- * private.ruta_gestor(): administrador o correo en ruta_gestores
+-- * public.es_ruta_gestor() y public.ruta_promotoras() (lista de promotoras para armar rutas)
+-- * Alta inicial: coordinadora de Marketing (correo en la base, no en el repositorio)
