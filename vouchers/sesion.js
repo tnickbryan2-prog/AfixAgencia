@@ -23,7 +23,9 @@
     ".ses-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".ses-chip button{border:0;border-radius:999px;background:#fff;color:#74119e;font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;cursor:pointer;min-height:32px}" +
     ".ses-fija{display:flex;align-items:center;gap:10px;background:#f3e8f8;border-radius:12px;padding:10px 12px;font-size:14px;color:#3b2a45}" +
-    ".ses-fija b{color:#1d1424}";
+    ".ses-fija b{color:#1d1424}" +
+    ".tabs-form.t5{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs-form.t5::-webkit-scrollbar{display:none}" +
+    ".tabs-form.t5 a{flex:1 0 auto;padding-left:10px;padding-right:10px}";
   document.head.appendChild(st);
   document.documentElement.classList.add("ses-wait");
 
@@ -83,7 +85,22 @@
   const CAQ_PAGES = ["precios-caqueta.html"];
   const campOf = (page) => (CAQ_PAGES.includes(page) ? "caqueta" : "sodimac");
   const homeOf = (camps) => (camps.includes("sodimac") ? "index.html" : "precios-caqueta.html");
+  // Ruta (beta): pestaña visible solo para administradores y promotoras marcadas como beta
+  function tabRuta(ok) {
+    if (!ok) return;
+    document.querySelectorAll(".tabs-form").forEach((nav) => {
+      if (nav.querySelector('a[href="ruta.html"]')) return;
+      const a = document.createElement("a");
+      a.href = "ruta.html"; a.textContent = "🗺 Ruta";
+      if (here === "ruta.html") a.className = "active";
+      nav.appendChild(a);
+      nav.classList.add("t5");
+      const act = nav.querySelector("a.active");
+      if (act && act !== nav.firstElementChild) nav.scrollLeft = act.offsetLeft - 20;
+    });
+  }
   function avisar(perfil, admin) {
+    tabRuta(!!admin || !!(perfil && perfil.beta));
     window.SESION_ADMIN = !!admin;
     document.dispatchEvent(new CustomEvent("sesion", { detail: { perfil, admin: !!admin } }));
   }
@@ -111,6 +128,7 @@
     if (p.debe_cambiar_clave) return toLogin("cambiar=1");
     const camps = Array.isArray(p.campanas) && p.campanas.length ? p.campanas : ["sodimac"];
     if (!camps.includes(campOf(here))) return location.replace(homeOf(camps));
+    if (here === "ruta.html" && !p.beta) return location.replace(homeOf(camps));
     window.SESION = p;
     ready(() => { lockForms(p.nombre); addChip(p.nombre); document.documentElement.classList.remove("ses-wait"); avisar(p, false); });
   }

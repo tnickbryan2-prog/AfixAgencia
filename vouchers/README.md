@@ -121,3 +121,11 @@ supabase/schema.sql Tabla, bucket de fotos y seguridad
 - Cada viernes se elige el lugar (Referencia general o un mercado en orden de ruta) y se llena el precio Afix y el de Tekno, Hacsa, Ultragum, Pegsa y Otros, con el nombre del producto equivalente (se recuerda para la semana siguiente). Cada precio se guarda al escribirlo. ▼ rojo = competencia ≥5% más barata que Afix, ▲ verde = más cara, ≈ = diferencia menor a 5%.
 - **Panel → Precios → "Caquetá · adhesivos de calzado":** tabla del viernes, alertas, cambios entre dos viernes, historial (índice Afix = 100 y evolución por producto), registro de llenados, CSV y edición de columnas, mercados y productos.
 - **Datos:** `caq_config`, `caq_precios` (un registro por viernes × lugar × producto), `caq_equiv` (nombres equivalentes con historial) y `caq_registro` (cada guardado, para auditoría). Acceso por RLS con `private.puede_caqueta()`.
+
+## Ruta (beta, desde 17/12/2026)
+
+- **Panel → 🗺 Ruta (beta):** solo administradores. "Armar ruta": por semana, a cada promotora se le asigna tienda y turno por día (o descanso), se copia la semana anterior y se publica. "Check-ins": quién llegó, a qué hora, ubicación, foto (validar / no válida) y cumplimiento de la semana, con CSV.
+- **Portal → `ruta.html` (Mi ruta):** la ve un administrador (con "Vista de administrador" para elegir promotora, sin poder hacer check-in) y solo las promotoras con `beta = true` en `promotoras_perfil`. Hoy ninguna promotora la tiene, así que no ven la pestaña.
+- **Check-in:** foto con la cámara (se reduce a 1280 px y se le pone sello de fecha, hora y tienda), ubicación opcional y hora del servidor. Solo el mismo día de la visita y desde 30 min antes del turno; "tarde" = más de 15 min después del inicio. Si Marketing rechaza la foto, la promotora puede repetirlo.
+- **Datos:** `ruta_visitas`, `ruta_publicacion`, `ruta_checkins` y bucket privado `ruta`. SQL en `supabase/ruta_beta.sql`.
+- **Para abrir la beta a una promotora:** `update promotoras_perfil set beta = true where email = '…';`
