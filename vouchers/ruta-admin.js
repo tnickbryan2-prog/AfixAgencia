@@ -103,6 +103,11 @@
         .rt-stack{display:flex;flex-direction:column;gap:4px}
         .rt-add{border:1px dashed #d9cfe0;background:#fff;color:#74119e;border-radius:8px;font:inherit;font-size:11.5px;font-weight:700;padding:4px 6px;cursor:pointer;min-height:28px}
         .rt-ref{font-size:11.5px;color:var(--muted);padding-left:2px}
+        .rt-dup{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+        .rt-dias{display:flex;flex-wrap:wrap;gap:6px}
+        .rt-dias label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px;font-size:13.5px;font-weight:600;cursor:pointer;margin:0}
+        .rt-dias label:has(input:checked){border-color:#74119e;background:#f3e8f8}
+        .rt-dias input{width:16px!important;height:16px!important;min-height:0!important;margin:0;accent-color:#74119e}
         .rt-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
         .rt-two{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
         .rt-two>.card{flex:1 1 420px;min-width:0}
@@ -167,10 +172,16 @@
           ${ed ? `<div class="small" style="font-weight:800;color:#74119e;text-transform:uppercase;letter-spacing:.05em">${ev ? "Editar visita" : "Nueva visita"}</div>
             <h3 style="margin:2px 0 12px">${esc(ed.nombre)} · ${esc(fmt(st.edit.d, { weekday: "long", day: "numeric", month: "short" }))}${st.edit.o === 2 || otra ? ` · tienda ${st.edit.o}` : ""}</h3>
             <div class="field"><label for="rtTienda">Tienda Sodimac</label><select id="rtTienda">${st.edit.o === 1 && !otra ? `<option value="__descanso"${ev && !ev.tienda ? " selected" : ""}>Descanso (día libre)</option>` : ""}${[...(ed.tiendas || []), ...TIENDAS.filter((t) => !(ed.tiendas || []).includes(t))].map((t) => `<option${ev && ev.tienda === t ? " selected" : !ev && (ed.tiendas || [])[0] === t ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
-            <div class="g2"><div class="field"><label for="rtIni">Ingreso (puntual hasta +15 min)</label><input id="rtIni" type="time" value="${hm(ev && ev.hora_inicio) || (st.edit.o === 2 && otra && otra.hora_fin ? hm(otra.hora_fin) : "08:30")}"></div><div class="field"><label for="rtFin">Salida</label><input id="rtFin" type="time" value="${hm(ev && ev.hora_fin) || "19:00"}"></div></div>
+            <div class="g2"><div class="field"><label for="rtIni">Ingreso (puntual hasta +15 min)</label><input id="rtIni" type="time" value="${hm(ev && ev.hora_inicio) || (st.edit.o === 2 && otra && otra.hora_fin ? hm(otra.hora_fin) : "08:30")}"></div><div class="field"><label for="rtFin">Salida</label><input id="rtFin" type="time" value="${hm(ev && ev.hora_fin) || (st.edit.o === 2 && otra && otra.hora_fin && hm(otra.hora_fin) >= "17:00" ? "" : "17:00")}"></div></div>
             <div class="field"><label for="rtNota">Nota para la promotora (opcional)</label><textarea id="rtNota" maxlength="300" placeholder="Ej. toma la foto con la cabecera de Afix">${esc((ev && ev.nota) || "")}</textarea></div>
             <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="rtSave">Guardar visita</button>${ev ? '<button class="btn btn-ghost" id="rtDel">Quitar</button>' : ""}<button class="btn btn-ghost" id="rtClose">Cerrar</button></div>
-            ${ev && C[ev.id] ? '<div class="small muted" style="margin-top:8px">Esta visita ya tiene check-in: no se puede quitar.</div>' : ""}`
+            ${ev && C[ev.id] ? '<div class="small muted" style="margin-top:8px">Esta visita ya tiene check-in: no se puede quitar.</div>' : ""}
+            ${visitasDia(st.edit.uid, st.edit.d).length ? `<div class="rt-dup">
+              <div class="small" style="font-weight:800;color:#74119e;text-transform:uppercase;letter-spacing:.05em">Duplicar este día</div>
+              <div class="small muted" style="margin:2px 0 8px">Copia ${esc(visitasDia(st.edit.uid, st.edit.d).map((v) => v.tienda ? `${corto(v.tienda)} ${hm(v.hora_inicio)}–${hm(v.hora_fin)}` : "Descanso").join(" + "))} a los días que marques. Luego puedes editar cada día.</div>
+              <div class="rt-dias">${dias().filter((d) => d !== st.edit.d).map((d) => { const ya = visitasDia(st.edit.uid, d); return `<label title="${esc(ya.map((v) => v.tienda ? corto(v.tienda) : "Descanso").join(" + "))}"><input type="checkbox" value="${d}"> ${DOW[(new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7]} ${fmt(d, { day: "numeric" })}${ya.length ? ' <span class="muted">· ocupado</span>' : ""}</label>`; }).join("")}</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-ghost" id="rtDupSem" type="button">Marcar Lun a Sáb</button><button class="btn btn-primary" id="rtDup" type="button">Duplicar</button></div>
+            </div>` : ""}`
           : `<h3 style="margin:0 0 6px">Editar visita</h3><div class="muted">Elige un día en el plan para asignar tienda, turno y una nota.</div>`}
         </div>
         <div class="card panel">
@@ -293,6 +304,27 @@
     }
     el.querySelectorAll(".rt-cell, .rt-add").forEach((b) => (b.onclick = () => { st.edit = { uid: b.dataset.u, d: b.dataset.d, o: +(b.dataset.o || 1) }; msg = ""; render(); const ed = el.querySelector(".rt-ed"); if (ed) ed.scrollIntoView({ behavior: "smooth", block: "nearest" }); }));
     const close = q("#rtClose"); if (close) close.onclick = () => { st.edit = null; render(); };
+    const dupSem = q("#rtDupSem"); if (dupSem) dupSem.onclick = () => el.querySelectorAll(".rt-dias input").forEach((i) => { const dow = new Date(i.value + "T12:00:00Z").getUTCDay(); i.checked = dow !== 0; });
+    const dup = q("#rtDup"); if (dup) dup.onclick = async () => {
+      const uid = st.edit.uid, src = visitasDia(uid, st.edit.d);
+      const dest = [...el.querySelectorAll(".rt-dias input:checked")].map((i) => i.value);
+      if (!dest.length) { alert("Marca al menos un día."); return; }
+      const ocupados = dest.filter((d) => visitasDia(uid, d).length);
+      const conCk = dest.filter((d) => visitasDia(uid, d).some((v) => C[v.id]));
+      if (ocupados.length && !confirm(`${ocupados.length} día(s) ya tienen visita y se reemplazarán${conCk.length ? ` (menos ${conCk.length} con check-in, que no se tocan)` : ""}. ¿Continuar?`)) return;
+      dup.disabled = true;
+      const destOk = dest.filter((d) => !conCk.includes(d));
+      const rows = destOk.flatMap((d) => src.map((v) => ({ user_id: uid, fecha: d, orden: v.orden || 1, semana: st.sem, tienda: v.tienda, hora_inicio: v.hora_inicio, hora_fin: v.hora_fin, nota: v.nota })));
+      // Si el día origen tiene 1 sola visita, se quita la 2ª tienda que tuviera el día destino
+      const sobran = src.length === 1 ? destOk.map((d) => visita(uid, d, 2)).filter(Boolean) : [];
+      try {
+        if (sobran.length) { const r = await sb().from("ruta_visitas").delete().in("id", sobran.map((v) => v.id)); if (r.error) throw r.error; }
+        const { error } = await sb().from("ruta_visitas").upsert(rows, { onConflict: "user_id,fecha,orden" });
+        if (error) throw error;
+        msg = `✓ Día duplicado en ${destOk.length} fecha(s).` + (conCk.length ? ` ${conCk.length} se omitieron por tener check-in.` : "") + (PUB ? " Recuerda publicar los cambios." : "");
+        await load();
+      } catch (er) { dup.disabled = false; alert("No se pudo duplicar: " + (er.message || er)); }
+    };
     const save = q("#rtSave"); if (save) save.onclick = async () => {
       const t = q("#rtTienda").value, ini = q("#rtIni").value, fin = q("#rtFin").value, nota = q("#rtNota").value.trim();
       const desc = t === "__descanso";
