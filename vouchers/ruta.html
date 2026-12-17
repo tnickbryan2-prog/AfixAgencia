@@ -59,6 +59,10 @@
     .ck dt { color: var(--muted); } .ck dd { margin: 0; font-weight: 700; text-align: right; }
     .ck .two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
     .ck .two .btn { height: 52px; }
+    .ref .reloj { font-size: 44px; font-weight: 800; text-align: center; letter-spacing: .02em; margin: 10px 0 2px; color: var(--purple); font-variant-numeric: tabular-nums; }
+    .ref .reloj.pasado { color: var(--coral); }
+    .ref.en { border: 1.5px solid var(--purple); }
+    #sel > .card + .card { margin-top: 0; }
     .foot { display: flex; gap: 8px; font-size: 12.5px; color: var(--muted); margin: 12px 4px; }
   </style>
 </head>
@@ -120,7 +124,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="config.js?v=23"></script>
-  <script src="sesion.js?v=3"></script>
+  <script src="sesion.js?v=4"></script>
   <script>
   (function () {
     const $ = (id) => document.getElementById(id);
@@ -135,7 +139,7 @@
     const toMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
     const DOW = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
 
-    let meta = {}, RELOJ = { ok: null, msg: "" }; let sb = null, admin = false, uid = null, nombre = "", st = { sem: lunesDe(limaNow().fecha), sel: null }, V = [], C = {}, pub = false, foto = null, geo = null, visitaCk = null;
+    let meta = {}, RELOJ = { ok: null, msg: "" }, RF = {}; let sb = null, admin = false, uid = null, nombre = "", st = { sem: lunesDe(limaNow().fecha), sel: null }, V = [], C = {}, pub = false, foto = null, geo = null, visitaCk = null;
 
     function showErr(m) { $("err").textContent = m || ""; $("err").classList.toggle("hidden", !m); if (m) window.scrollTo({ top: 0, behavior: "smooth" }); }
 
@@ -163,12 +167,15 @@
       showErr("");
       $("list").innerHTML = '<div class="vacio">Cargando…</div>';
       if (!uid) { $("list").innerHTML = '<div class="vacio">Sin promotoras para mostrar.</div>'; $("sel").innerHTML = ""; return; }
-      const [v, p] = await Promise.all([
-        sb.from("ruta_visitas").select("id,fecha,tienda,hora_inicio,hora_fin,nota").eq("semana", st.sem).eq("user_id", uid).order("fecha"),
+      try { await sb.rpc("ruta_cerrar_refrigerios"); } catch {}
+      const [v, p, rf] = await Promise.all([
+        sb.from("ruta_visitas").select("id,fecha,orden,tienda,hora_inicio,hora_fin,nota").eq("semana", st.sem).eq("user_id", uid).order("fecha").order("orden"),
         sb.from("ruta_publicacion").select("semana,publicada_at").eq("semana", st.sem).maybeSingle(),
+        sb.from("ruta_refrigerios").select("*").eq("user_id", uid).gte("fecha", st.sem).lte("fecha", addDays(st.sem, 6)),
       ]);
       if (v.error) { showErr("No se pudo cargar la ruta: " + v.error.message); return; }
       V = v.data || []; pub = !!p.data;
+      RF = {}; (rf.data || []).forEach((x) => (RF[x.fecha] = x));
       C = {};
       if (V.length) {
         const c = await sb.from("ruta_checkins").select("id,visita_id,fecha_hora,tarde,minutos_tarde,foto_path,validacion,motivo").in("visita_id", V.map((x) => x.id)).order("fecha_hora");
@@ -208,13 +215,65 @@
       return { k: "next", t: "Programado" };
     }
 
+    const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+    const hL = (ts) => new Date(ts).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+    const PRIO = { bad: 5, hoy: 4, late: 3, next: 2, ok: 1, off: 0 };
+    let timer = null;
+
+    function visitaHtml(v, idx, total) {
+      const e = estado(v), c = C[v.id], ahora = limaNow();
+      const abre = v.tienda ? Math.max(0, toMin(v.hora_inicio) - 30) : 0;
+      const puede = v.tienda && v.fecha === ahora.fecha && (!c || c.validacion === "rechazada");
+      const abierto = puede && toMin(ahora.hm) >= abre;
+      return `<div class="card sel${v.fecha === ahora.fecha && v.tienda ? " hoy" : ""}">
+        <div class="sel-top"><span class="sel-lbl">${total > 1 ? `Tienda ${idx + 1} de ${total}` : v.fecha === ahora.fecha ? "Hoy" : esc(fmt(v.fecha, { weekday: "long", day: "numeric", month: "short" }))}</span><span class="chip c-${e.k}">${esc(e.t)}</span></div>
+        <h2>${v.tienda ? esc(v.tienda) : "Descanso"}</h2>
+        ${v.tienda ? `<div class="meta"><span>🕘 Ingreso ${hm(v.hora_inicio)} · salida ${hm(v.hora_fin)}</span><span>⏱ Puntual hasta las ${tol(v.hora_inicio)} (15 min de tolerancia)</span></div>` : ""}
+        ${v.nota ? `<div class="nota"><b>Nota de Marketing:</b> ${esc(v.nota)}</div>` : ""}
+        ${c && c.validacion !== "rechazada" ? `<div class="hecho"><img data-thumb="${esc(c.foto_path)}" alt="Foto del check-in" /><div><b>Check-in a las ${esc(e.h || "")} · ${c.tarde ? `tardanza de ${c.minutos_tarde} min` : "puntual"}</b><br>${c.validacion === "ok" ? "Foto validada por Marketing ✓" : "Foto enviada · Marketing ya la ve"}</div></div>` : ""}
+        ${c && c.validacion === "rechazada" ? `<div class="nota"><b>Check-in no válido:</b> ${esc(c.motivo || "Marketing marcó tu foto como no válida.")} Vuelve a hacer el check-in con una foto nueva tomada ahora.</div>` : ""}
+        ${puede ? `<div class="cta">${admin ? `<button class="btn btn-primary" disabled>Hacer check-in con foto</button><div class="small muted">Vista de administrador: el check-in lo hace la promotora desde su celular.</div>` : abierto ? (RELOJ.ok === false ? `<button class="btn btn-primary" disabled>📷 Hacer check-in con foto</button><div class="nota"><b>No se puede hacer check-in:</b> ${esc(RELOJ.msg)}</div><button class="btn btn-ghost" data-rereloj type="button">Ya lo corregí, revisar de nuevo</button>` : `<button class="btn btn-primary" data-ck="${esc(v.id)}" type="button">📷 Hacer check-in con foto</button>`) : `<button class="btn btn-primary" disabled>Check-in desde las ${hhmm(abre)}</button>`}</div>` : ""}
+      </div>`;
+    }
+
+    // Refrigerio: una vez al día, 60 minutos, en cualquiera de las tiendas del día (después del check-in)
+    function refrigerioHtml(dia, vs) {
+      const hoy = limaNow().fecha, r = RF[dia];
+      const conCk = vs.filter((v) => v.tienda && C[v.id] && C[v.id].validacion !== "rechazada");
+      if (!r && (dia !== hoy || !conCk.length)) return dia === hoy && vs.some((v) => v.tienda) ? `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio · 60 min</span></div><div class="small muted" style="margin-top:6px">Se activa después de tu check-in.</div></div>` : "";
+      if (r && r.fin) {
+        return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio</span><span class="chip ${r.fin_auto ? "c-late" : r.exceso_min > 0 ? "c-bad" : "c-ok"}">${r.fin_auto ? "Fin automático" : r.exceso_min > 0 ? `Exceso ${r.exceso_min} min` : "✓ Completado"}</span></div>
+          <div class="meta" style="margin-top:8px"><span>${hL(r.inicio)} – ${hL(r.fin)} · ${r.minutos} min${r.fin_auto ? " (no marcaste el fin)" : ""}</span></div></div>`;
+      }
+      if (r) {
+        const t = vs.find((v) => v.id === r.visita_id);
+        return `<div class="card sel ref en"><div class="sel-top"><span class="sel-lbl">🍽 En refrigerio${t ? " · " + esc(corto(t.tienda)) : ""}</span><span class="chip c-hoy">Desde ${hL(r.inicio)}</span></div>
+          <div class="reloj" id="refReloj" data-ini="${esc(r.inicio)}">--:--</div>
+          <div class="small muted" style="text-align:center">de 60 min · termina a las ${hL(new Date(new Date(r.inicio).getTime() + 3600000).toISOString())}</div>
+          ${admin ? "" : `<div class="cta"><button class="btn btn-primary" id="refFin" type="button">✅ Fin de refrigerio</button></div>`}</div>`;
+      }
+      if (admin) return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio · 60 min</span><span class="chip c-next">No iniciado</span></div></div>`;
+      return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio · 60 min</span><span class="chip c-next">Una vez al día</span></div>
+        ${conCk.length > 1 ? `<div class="field" style="margin:10px 0 0"><label for="refTienda" class="small muted">¿En qué tienda estás?</label><select id="refTienda" style="width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit">${conCk.map((v) => `<option value="${esc(v.id)}">${esc(corto(v.tienda))}</option>`).join("")}</select></div>` : `<input type="hidden" id="refTienda" value="${esc(conCk[0].id)}">`}
+        ${RELOJ.ok === false ? `<div class="nota">${esc(RELOJ.msg)}</div>` : ""}
+        <div class="cta"><button class="btn btn-primary" id="refIni" type="button"${RELOJ.ok === false ? " disabled" : ""}>🍽 Iniciar refrigerio</button></div></div>`;
+    }
+
+    function tick() {
+      const el = $("refReloj"); if (!el) { clearInterval(timer); timer = null; return; }
+      const s = Math.max(0, Math.floor((Date.now() - new Date(el.dataset.ini).getTime()) / 1000));
+      el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+      el.classList.toggle("pasado", s > 3600);
+    }
+
     function render() {
       const hoy = limaNow().fecha;
       const dias = Array.from({ length: 7 }, (_, i) => addDays(st.sem, i));
       if (!st.sel) st.sel = dias.includes(hoy) ? hoy : dias[0];
-      const by = {}; V.forEach((v) => (by[v.fecha] = v));
+      const by = {}; V.forEach((v) => (by[v.fecha] = by[v.fecha] || []).push(v));
       const col = { ok: "#1f8a4c", late: "#d4a72c", bad: "#c93f3f", hoy: "#74119e", next: "#c9c3cf", off: "#e3dee7" };
-      $("days").innerHTML = dias.map((d, i) => { const e = estado(by[d]); return `<button type="button" class="day${d === hoy ? " today" : ""}${d === st.sel ? " on" : ""}" data-d="${d}" aria-pressed="${d === st.sel}" aria-label="${esc(fmt(d, { weekday: "long", day: "numeric", month: "long" }))}"><small>${DOW[i]}</small><b>${fmt(d, { day: "numeric" })}</b><i style="background:${col[e.k]}"></i></button>`; }).join("");
+      const diaEst = (d) => (by[d] || [null]).map(estado).sort((a, b) => PRIO[b.k] - PRIO[a.k])[0];
+      $("days").innerHTML = dias.map((d, i) => { const e = diaEst(d); return `<button type="button" class="day${d === hoy ? " today" : ""}${d === st.sel ? " on" : ""}" data-d="${d}" aria-pressed="${d === st.sel}" aria-label="${esc(fmt(d, { weekday: "long", day: "numeric", month: "long" }))}"><small>${DOW[i]}</small><b>${fmt(d, { day: "numeric" })}</b><i style="background:${col[e.k]}"></i></button>`; }).join("");
       $("days").onclick = (e) => { const b = e.target.closest(".day"); if (b) { st.sel = b.dataset.d; render(); } };
 
       if (!V.length) {
@@ -222,26 +281,33 @@
         $("list").innerHTML = '<div class="vacio">Sin visitas.</div>';
         return;
       }
-      const v = by[st.sel], e = estado(v), c = v && C[v.id];
-      const ahora = limaNow();
-      const abre = v && v.tienda ? Math.max(0, toMin(v.hora_inicio) - 30) : 0;
-      const puede = v && v.tienda && v.fecha === ahora.fecha && (!c || c.validacion === "rechazada");
-      const abierto = puede && toMin(ahora.hm) >= abre;
-      $("sel").innerHTML = `<div class="card sel${st.sel === hoy ? " hoy" : ""}">
-        <div class="sel-top"><span class="sel-lbl">${st.sel === hoy ? "Hoy · " : ""}${esc(fmt(st.sel, { weekday: "long", day: "numeric", month: "short" }))}</span><span class="chip c-${e.k}">${esc(e.t)}</span></div>
-        <h2>${v ? (v.tienda ? esc(v.tienda) : "Descanso") : "Sin visita asignada"}</h2>
-        ${v && v.tienda ? `<div class="meta"><span>🕘 Ingreso ${hm(v.hora_inicio)} · salida ${hm(v.hora_fin)}</span><span>⏱ Puntual hasta las ${tol(v.hora_inicio)} (15 min de tolerancia)</span></div>` : ""}
-        ${v && v.nota ? `<div class="nota"><b>Nota de Marketing:</b> ${esc(v.nota)}</div>` : ""}
-        ${c && c.validacion !== "rechazada" ? `<div class="hecho"><img id="thumb" alt="Foto del check-in" /><div><b>Check-in a las ${esc(e.h || "")} · ${c.tarde ? `tardanza de ${c.minutos_tarde} min` : "puntual"}</b><br>${c.validacion === "ok" ? "Foto validada por Marketing ✓" : "Foto enviada · Marketing ya la ve"}</div></div>` : ""}
-        ${c && c.validacion === "rechazada" ? `<div class="nota"><b>Check-in no válido:</b> ${esc(c.motivo || "Marketing marcó tu foto como no válida.")} Vuelve a hacer el check-in con una foto nueva tomada ahora.</div>` : ""}
-        ${puede ? `<div class="cta">${admin ? `<button class="btn btn-primary" disabled>Hacer check-in con foto</button><div class="small muted">Vista de administrador: el check-in lo hace la promotora desde su celular.</div>` : abierto ? (RELOJ.ok === false ? `<button class="btn btn-primary" disabled>📷 Hacer check-in con foto</button><div class="nota"><b>No se puede hacer check-in:</b> ${esc(RELOJ.msg)}</div><button class="btn btn-ghost" id="reReloj" type="button">Ya lo corregí, revisar de nuevo</button>` : `<button class="btn btn-primary" id="goCk" type="button">📷 Hacer check-in con foto</button>`) : `<button class="btn btn-primary" disabled>Check-in desde las ${String(Math.floor(abre / 60)).padStart(2, "0")}:${String(abre % 60).padStart(2, "0")}</button>`}</div>` : ""}
-      </div>`;
-      if (c && c.validacion !== "rechazada" && c.foto_path) sb.storage.from("ruta").createSignedUrl(c.foto_path, 600).then(({ data }) => { const t = $("thumb"); if (t && data) t.src = data.signedUrl; });
-      const go = $("goCk"); if (go) go.onclick = () => { visitaCk = v; $("cam").value = ""; $("cam").click(); };
-      const rr = $("reReloj"); if (rr) rr.onclick = async () => { rr.disabled = true; await revisarReloj(); render(); };
+      const vs = by[st.sel] || [];
+      $("sel").innerHTML = (st.sel === hoy ? `<div class="sel-lbl" style="margin:0 4px 8px">Hoy · ${esc(fmt(st.sel, { weekday: "long", day: "numeric", month: "short" }))}</div>` : `<div class="sel-lbl" style="margin:0 4px 8px">${esc(fmt(st.sel, { weekday: "long", day: "numeric", month: "short" }))}</div>`) +
+        (vs.length ? vs.map((v, i) => visitaHtml(v, i, vs.length)).join("") : `<div class="card sel"><h2>Sin visita asignada</h2></div>`) + refrigerioHtml(st.sel, vs);
+      $("sel").querySelectorAll("img[data-thumb]").forEach((im) => sb.storage.from("ruta").createSignedUrl(im.dataset.thumb, 600).then(({ data }) => { if (data) im.src = data.signedUrl; }));
+      $("sel").querySelectorAll("[data-ck]").forEach((b) => (b.onclick = () => { visitaCk = V.find((x) => x.id === b.dataset.ck); $("cam").value = ""; $("cam").click(); }));
+      $("sel").querySelectorAll("[data-rereloj]").forEach((b) => (b.onclick = async () => { b.disabled = true; await revisarReloj(); render(); }));
+      const ri = $("refIni"); if (ri) ri.onclick = () => refrigerio("ruta_refrigerio_iniciar", { p_visita: $("refTienda").value }, ri);
+      const rfn = $("refFin"); if (rfn) rfn.onclick = () => refrigerio("ruta_refrigerio_terminar", {}, rfn);
+      if ($("refReloj")) { tick(); if (!timer) timer = setInterval(tick, 1000); }
 
-      $("list").innerHTML = dias.map((d, i) => { const x = by[d], ee = estado(x); return `<button type="button" class="row${d === st.sel ? " on" : ""}" data-d="${d}"><span class="d">${DOW[i]}<b>${fmt(d, { day: "numeric" })}</b></span><span class="t"><b>${x ? (x.tienda ? esc(corto(x.tienda)) : "Descanso") : "—"}</b><span>${x && x.tienda ? `${hm(x.hora_inicio)} – ${hm(x.hora_fin)}` : x ? "Día libre" : "Sin asignar"}</span></span><span class="chip c-${ee.k}">${esc(ee.t)}</span></button>`; }).join("");
+      $("list").innerHTML = dias.map((d, i) => {
+        const xs = by[d] || [null];
+        return xs.map((x, j) => { const ee = estado(x); return `<button type="button" class="row${d === st.sel ? " on" : ""}" data-d="${d}"><span class="d">${j === 0 ? `${DOW[i]}<b>${fmt(d, { day: "numeric" })}</b>` : ""}</span><span class="t"><b>${x ? (x.tienda ? esc(corto(x.tienda)) : "Descanso") : "—"}</b><span>${x && x.tienda ? `${hm(x.hora_inicio)} – ${hm(x.hora_fin)}` : x ? "Día libre" : "Sin asignar"}${j === xs.length - 1 && RF[d] ? ` · 🍽 ${RF[d].minutos != null ? RF[d].minutos + " min" : "en curso"}` : ""}</span></span><span class="chip c-${ee.k}">${esc(ee.t)}</span></button>`; }).join("");
+      }).join("");
       $("list").onclick = (ev) => { const b = ev.target.closest(".row"); if (b) { st.sel = b.dataset.d; render(); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+    }
+
+    async function refrigerio(fn, args, btn) {
+      showErr("");
+      if (fn === "ruta_refrigerio_iniciar" && !confirm("¿Iniciar tu refrigerio? Tienes 60 minutos y solo se marca una vez al día.")) return;
+      if (fn === "ruta_refrigerio_terminar" && !confirm("¿Terminar tu refrigerio y volver a tu labor?")) return;
+      btn.disabled = true;
+      const rel = await revisarReloj();
+      if (rel.ok === false) { showErr(rel.msg); render(); return; }
+      const { error } = await sb.rpc(fn, { ...args, p_hora_celular: new Date().toISOString(), p_zona: zonaCel() });
+      if (error) { showErr(error.message); btn.disabled = false; return; }
+      await load();
     }
 
     // ---- Check-in con foto ----

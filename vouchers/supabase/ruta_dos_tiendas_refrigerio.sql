@@ -1,0 +1,8 @@
+-- Aplicada el 17/12/2026 (migración ruta_dos_tiendas_refrigerio):
+-- * ruta_visitas.orden (1 o 2): hasta 2 tiendas por día; único (user_id, fecha, orden)
+-- * ruta_refrigerios: una vez al día por promotora (único user_id, fecha), 60 min permitidos
+-- * private.ruta_reloj_ok(): hora del celular = hora de Perú (±5 min) y zona Lima/UTC-5
+-- * public.ruta_refrigerio_iniciar(visita, hora_celular, zona): requiere check-in válido del día
+-- * public.ruta_refrigerio_terminar(hora_celular, zona): minutos y exceso sobre 60
+-- * public.ruta_cerrar_refrigerios(): al terminar el turno del día cierra los que no marcaron fin (60 min, fin_auto)
+-- * Bitácora: refrigerio_inicio, refrigerio_fin, refrigerio_fin_auto
