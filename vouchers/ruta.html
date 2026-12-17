@@ -20,6 +20,11 @@
     .prev label { display: block; font-size: 12.5px; font-weight: 800; color: #7a5200; margin-bottom: 6px; }
     .prev select, .wk select { width: 100%; height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 15px; background: #fff; }
     .wk { padding: 10px 12px; margin-bottom: 12px; }
+    .wks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #f3eff6; border-radius: 12px; padding: 4px; }
+    .wks button { border: 0; background: transparent; border-radius: 9px; min-height: 44px; font: inherit; font-size: 13px; font-weight: 800; color: var(--purple); cursor: pointer; line-height: 1.15; padding: 4px 2px; }
+    .wks button small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
+    .wks button.on { background: var(--purple); color: #fff; }
+    .wk-rango { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
     .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
     .day { border: 0; background: transparent; border-radius: 12px; min-height: 62px; padding: 6px 0; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink, #1d1424); }
     .day small { font-size: 11px; font-weight: 700; opacity: .8; }
@@ -87,11 +92,12 @@
 
     <section id="main">
       <div class="card wk">
-        <select id="wkSel" aria-label="Semana"></select>
+        <div class="wks" id="wkSel" role="tablist" aria-label="Semana"></div>
+        <div class="wk-rango" id="wkRango"></div>
         <div class="days" id="days"></div>
       </div>
       <div id="sel"></div>
-      <div class="h2s">Esta semana</div>
+      <div class="h2s" id="wkTit">Esta semana</div>
       <div class="card list" id="list"><div class="vacio">Cargando tu ruta…</div></div>
       <div class="foot">🔒 <span>Solo tú ves tu ruta. Si Marketing la cambia, verás aquí los cambios.</span></div>
     </section>
@@ -154,8 +160,14 @@
       const { data } = await sb.auth.getUser();
       uid = data && data.user ? data.user.id : null; nombre = p ? p.nombre : "";
       const hoy = limaNow().fecha, l0 = lunesDe(hoy);
-      $("wkSel").innerHTML = [-1, 0, 1].map((k) => { const l = addDays(l0, 7 * k); return `<option value="${l}"${k === 0 ? " selected" : ""}>${k === 0 ? "Esta semana · " : k < 0 ? "Semana pasada · " : "Próxima semana · "}${fmt(l, { day: "numeric", month: "short" })} – ${fmt(addDays(l, 6), { day: "numeric", month: "short" })}</option>`; }).join("");
-      $("wkSel").onchange = () => { st.sem = $("wkSel").value; st.sel = null; load(); };
+      const SEMS = [-1, 0, 1].map((k) => ({ k, l: addDays(l0, 7 * k), t: k === 0 ? "Actual" : k < 0 ? "Anterior" : "Siguiente", h: k === 0 ? "Esta semana" : k < 0 ? "Semana anterior" : "Semana siguiente" }));
+      const pintaSem = () => {
+        $("wkSel").innerHTML = SEMS.map((x) => `<button type="button" role="tab" aria-selected="${x.l === st.sem}" class="${x.l === st.sem ? "on" : ""}" data-l="${x.l}">${x.t}<small>${fmt(x.l, { day: "numeric", month: "short" })} – ${fmt(addDays(x.l, 6), { day: "numeric", month: "short" })}</small></button>`).join("");
+        $("wkRango").textContent = "Puedes ver tu ruta de la semana anterior, la actual y la siguiente.";
+        const h = SEMS.find((x) => x.l === st.sem); if ($("wkTit") && h) $("wkTit").textContent = h.h;
+      };
+      pintaSem();
+      $("wkSel").onclick = (ev) => { const b = ev.target.closest("button[data-l]"); if (!b || b.dataset.l === st.sem) return; st.sem = b.dataset.l; st.sel = null; pintaSem(); load(); };
       if (admin) {
         $("prevBox").classList.remove("hidden");
         const r = await sb.rpc("ruta_promotoras");
@@ -281,7 +293,7 @@
       $("days").onclick = (e) => { const b = e.target.closest(".day"); if (b) { st.sel = b.dataset.d; render(); } };
 
       if (!V.length) {
-        $("sel").innerHTML = `<div class="card sel"><div class="vacio">${admin ? `${esc(nombre)} no tiene ruta en esta semana. Ármala en el panel → Ruta.` : "Aún no tienes ruta publicada para esta semana."}</div></div>`;
+        $("sel").innerHTML = `<div class="card sel"><div class="vacio">${admin ? `${esc(nombre)} no tiene ruta en esta semana. Ármala en el panel → Ruta.` : (st.sem > lunesDe(limaNow().fecha) ? "La ruta de la semana siguiente aún no está publicada. Vuelve a revisar más tarde." : st.sem < lunesDe(limaNow().fecha) ? "No tuviste ruta publicada la semana anterior." : "Aún no tienes ruta publicada para esta semana.")}</div></div>`;
         $("list").innerHTML = '<div class="vacio">Sin visitas.</div>';
         return;
       }
