@@ -67,6 +67,7 @@
     .ref .reloj { font-size: 44px; font-weight: 800; text-align: center; letter-spacing: .02em; margin: 10px 0 2px; color: var(--purple); font-variant-numeric: tabular-nums; }
     .ref .reloj.pasado { color: var(--coral); }
     .ref.en { border: 1.5px solid var(--purple); }
+    .ref.en.demora { border-color: var(--coral); background: #fff8f8; }
     #sel > .card + .card { margin-top: 0; }
     .foot { display: flex; gap: 8px; font-size: 12.5px; color: var(--muted); margin: 12px 4px; }
   </style>
@@ -130,7 +131,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="config.js?v=23"></script>
-  <script src="sesion.js?v=5"></script>
+  <script src="sesion.js?v=6"></script>
   <script>
   (function () {
     const $ = (id) => document.getElementById(id);
@@ -257,29 +258,34 @@
       const hoy = limaNow().fecha, r = RF[dia];
       const conCk = vs.filter((v) => v.tienda && C[v.id] && C[v.id].validacion !== "rechazada");
       if (!r && (dia !== hoy || !conCk.length)) return dia === hoy && vs.some((v) => v.tienda) ? `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio · 60 min</span></div><div class="small muted" style="margin-top:6px">Se activa después de tu check-in.</div></div>` : "";
-      if (r && r.fin) {
-        return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio</span><span class="chip ${r.fin_auto ? "c-late" : r.exceso_min > 0 ? "c-bad" : "c-ok"}">${r.fin_auto ? "Fin automático" : r.exceso_min > 0 ? `Exceso ${r.exceso_min} min` : "✓ Completado"}</span></div>
-          <div class="meta" style="margin-top:8px"><span>${hL(r.inicio)} – ${hL(r.fin)} · ${r.minutos} min${r.fin_auto ? " (no marcaste el fin)" : ""}</span></div></div>`;
+      if (r && (r.reingreso || r.sin_reingreso)) {
+        const dem = r.demora_min || 0;
+        return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio</span><span class="chip ${r.sin_reingreso || dem > 0 ? "c-bad" : "c-ok"}">${r.sin_reingreso ? "No marcaste tu reingreso" : dem > 0 ? `Demora de reingreso ${dem} min` : "✓ Volviste a tiempo"}</span></div>
+          <div class="meta" style="margin-top:8px"><span>Refrigerio ${hL(r.inicio)} – ${hL(r.fin)} · ${r.minutos} min</span>${r.reingreso ? `<span>Reingreso a labores: ${hL(r.reingreso)}</span>` : ""}${dem > 0 ? `<span style="color:var(--coral);font-weight:700">${dem} min de demora después de los 60 min</span>` : ""}</div></div>`;
       }
       if (r) {
-        const t = vs.find((v) => v.id === r.visita_id);
-        return `<div class="card sel ref en"><div class="sel-top"><span class="sel-lbl">🍽 En refrigerio${t ? " · " + esc(corto(t.tienda)) : ""}</span><span class="chip c-hoy">Desde ${hL(r.inicio)}</span></div>
-          <div class="reloj" id="refReloj" data-ini="${esc(r.inicio)}">--:--</div>
-          <div class="small muted" style="text-align:center">de 60 min · termina a las ${hL(new Date(new Date(r.inicio).getTime() + 3600000).toISOString())}</div>
-          ${admin ? "" : `<div class="cta"><button class="btn btn-primary" id="refFin" type="button">✅ Fin de refrigerio</button></div>`}</div>`;
+        const t = vs.find((v) => v.id === r.visita_id), lim = new Date(new Date(r.inicio).getTime() + (r.permitido_min || 60) * 60000);
+        const pasado = Date.now() >= lim.getTime();
+        return `<div class="card sel ref en${pasado ? " demora" : ""}"><div class="sel-top"><span class="sel-lbl">${pasado ? "⏰ Refrigerio terminado" : "🍽 En refrigerio"}${t ? " · " + esc(corto(t.tienda)) : ""}</span><span class="chip ${pasado ? "c-bad" : "c-hoy"}">${pasado ? "Terminó " + hL(lim.toISOString()) : "Desde " + hL(r.inicio)}</span></div>
+          ${pasado ? `<div class="small" style="text-align:center;margin-top:10px;color:var(--coral);font-weight:700">Demora de reingreso</div>` : ""}
+          <div class="reloj${pasado ? " pasado" : ""}" id="refReloj" data-ini="${esc(r.inicio)}" data-lim="${lim.getTime()}" data-fase="${pasado ? "demora" : "ref"}">--:--</div>
+          <div class="small muted" style="text-align:center">${pasado ? "Tus 60 min de refrigerio terminaron. Este tiempo cuenta como demora hasta que marques tu reingreso." : `de 60 min · termina solo a las ${hL(lim.toISOString())}`}</div>
+          ${admin ? "" : `<div class="cta"><button class="btn btn-primary" id="refFin" type="button">${pasado ? "↩ Marcar reingreso a labores" : "✅ Terminar refrigerio y volver a labores"}</button></div>`}</div>`;
       }
       if (admin) return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio · 60 min</span><span class="chip c-next">No iniciado</span></div></div>`;
       return `<div class="card sel ref"><div class="sel-top"><span class="sel-lbl">🍽 Refrigerio · 60 min</span><span class="chip c-next">Una vez al día</span></div>
         ${conCk.length > 1 ? `<div class="field" style="margin:10px 0 0"><label for="refTienda" class="small muted">¿En qué tienda estás?</label><select id="refTienda" style="width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit">${conCk.map((v) => `<option value="${esc(v.id)}">${esc(corto(v.tienda))}</option>`).join("")}</select></div>` : `<input type="hidden" id="refTienda" value="${esc(conCk[0].id)}">`}
+        <div class="small muted" style="margin-top:8px">A los 60 min termina solo. Si no marcas tu reingreso, el tiempo extra cuenta como demora.</div>
         ${RELOJ.ok === false ? `<div class="nota">${esc(RELOJ.msg)}</div>` : ""}
         <div class="cta"><button class="btn btn-primary" id="refIni" type="button"${RELOJ.ok === false ? " disabled" : ""}>🍽 Iniciar refrigerio</button></div></div>`;
     }
 
     function tick() {
       const el = $("refReloj"); if (!el) { clearInterval(timer); timer = null; return; }
-      const s = Math.max(0, Math.floor((Date.now() - new Date(el.dataset.ini).getTime()) / 1000));
-      el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-      el.classList.toggle("pasado", s > 3600);
+      const now = Date.now(), lim = +el.dataset.lim;
+      if (el.dataset.fase === "ref" && now >= lim) { render(); return; } // pasó a demora
+      const s = Math.max(0, Math.floor((el.dataset.fase === "ref" ? now - new Date(el.dataset.ini).getTime() : now - lim) / 1000));
+      el.textContent = (el.dataset.fase === "demora" ? "+" : "") + String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
     }
 
     function render() {
@@ -309,7 +315,7 @@
 
       $("list").innerHTML = dias.map((d, i) => {
         const xs = by[d] || [null];
-        return xs.map((x, j) => { const ee = estado(x); return `<button type="button" class="row${d === st.sel ? " on" : ""}" data-d="${d}"><span class="d">${j === 0 ? `${DOW[i]}<b>${fmt(d, { day: "numeric" })}</b>` : ""}</span><span class="t"><b>${x ? (x.tienda ? esc(corto(x.tienda)) : "Descanso") : "—"}</b><span>${x && x.tienda ? `${hm(x.hora_inicio)} – ${hm(x.hora_fin)}` : x ? "Día libre" : "Sin asignar"}${j === xs.length - 1 && RF[d] ? ` · 🍽 ${RF[d].minutos != null ? RF[d].minutos + " min" : "en curso"}` : ""}</span></span><span class="chip c-${ee.k}">${esc(ee.t)}</span></button>`; }).join("");
+        return xs.map((x, j) => { const ee = estado(x); return `<button type="button" class="row${d === st.sel ? " on" : ""}" data-d="${d}"><span class="d">${j === 0 ? `${DOW[i]}<b>${fmt(d, { day: "numeric" })}</b>` : ""}</span><span class="t"><b>${x ? (x.tienda ? esc(corto(x.tienda)) : "Descanso") : "—"}</b><span>${x && x.tienda ? `${hm(x.hora_inicio)} – ${hm(x.hora_fin)}` : x ? "Día libre" : "Sin asignar"}${j === xs.length - 1 && RF[d] ? ` · 🍽 ${RF[d].reingreso || RF[d].sin_reingreso ? (RF[d].demora_min > 0 ? "demora " + RF[d].demora_min + " min" : "a tiempo") : "en curso"}` : ""}</span></span><span class="chip c-${ee.k}">${esc(ee.t)}</span></button>`; }).join("");
       }).join("");
       $("list").onclick = (ev) => { const b = ev.target.closest(".row"); if (b) { st.sel = b.dataset.d; render(); window.scrollTo({ top: 0, behavior: "smooth" }); } };
     }
@@ -317,7 +323,7 @@
     async function refrigerio(fn, args, btn) {
       showErr("");
       if (fn === "ruta_refrigerio_iniciar" && !confirm("¿Iniciar tu refrigerio? Tienes 60 minutos y solo se marca una vez al día.")) return;
-      if (fn === "ruta_refrigerio_terminar" && !confirm("¿Terminar tu refrigerio y volver a tu labor?")) return;
+      if (fn === "ruta_refrigerio_terminar" && !confirm("¿Marcar tu reingreso a labores ahora?")) return;
       btn.disabled = true;
       const rel = await revisarReloj();
       if (rel.ok === false) { showErr(rel.msg); render(); return; }

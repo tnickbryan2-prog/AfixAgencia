@@ -64,7 +64,15 @@
   const dias = () => Array.from({ length: 7 }, (_, i) => addDays(st.sem, i));
   const visita = (uid, d, o = 1) => V.find((v) => v.user_id === uid && v.fecha === d && (v.orden || 1) === o);
   const visitasDia = (uid, d) => V.filter((v) => v.user_id === uid && v.fecha === d).sort((a, b) => (a.orden || 1) - (b.orden || 1));
-  const refEstado = (r) => !r ? null : !r.fin ? { k: "muted", t: "En refrigerio" } : r.fin_auto ? { k: "warn", t: "Fin automático" } : r.exceso_min > 0 ? { k: "bad", t: `Exceso ${r.exceso_min} min` } : { k: "ok", t: "✓ Completado" };
+  // Refrigerio: 60 min; pasado eso termina solo y corre la demora de reingreso hasta que la promotora marque su vuelta
+  const refDemoraVivo = (r) => Math.max(0, Math.floor((Date.now() - new Date(r.inicio).getTime()) / 60000) - (r.permitido_min || 60));
+  const refEstado = (r) => {
+    if (!r) return null;
+    if (r.reingreso) return r.demora_min > 0 ? { k: "bad", t: `Demora de reingreso ${r.demora_min} min` } : { k: "ok", t: "✓ Volvió a tiempo" };
+    if (r.sin_reingreso) return { k: "bad", t: `Sin reingreso · ${r.demora_min || 0} min` };
+    const d = refDemoraVivo(r);
+    return d > 0 ? { k: "bad", t: `Demora de reingreso ${d} min (en curso)` } : { k: "muted", t: "En refrigerio" };
+  };
   function estado(v) {
     const hoy = limaHoy();
     if (!v || !v.tienda) return null;
@@ -248,9 +256,9 @@
         </div>
       </div>
       <div class="card panel">
-        <div class="panel-head"><h3>Refrigerios del día</h3><span class="muted">60 min · una vez al día · si no marcan el fin, se cierra solo al terminar el turno</span></div>
-        ${refDia.length ? `<div class="table-wrap"><table class="ind-table"><thead><tr><th>Promotora</th><th>Tienda</th><th>Inicio</th><th>Fin</th><th class="num">Minutos</th><th>Estado</th></tr></thead><tbody>
-          ${refDia.map((r) => { const p = P.find((x) => x.user_id === r.user_id), v = V.find((x) => x.id === r.visita_id), e = refEstado(r); return `<tr><td><strong>${esc(p ? p.nombre : "?")}</strong></td><td>${esc(v ? corto(v.tienda) : "—")}</td><td class="nowrap">${hT(r.inicio)}</td><td class="nowrap">${hT(r.fin)}</td><td class="num">${r.minutos != null ? r.minutos : Math.floor((Date.now() - new Date(r.inicio)) / 60000) + " (en curso)"}</td><td><span class="pill ${e.k}">${esc(e.t)}</span></td></tr>`; }).join("")}
+        <div class="panel-head"><h3>Refrigerios del día</h3><span class="muted">60 min · una vez al día · a los 60 min termina solo y empieza a contar la demora de reingreso</span></div>
+        ${refDia.length ? `<div class="table-wrap"><table class="ind-table"><thead><tr><th>Promotora</th><th>Tienda</th><th>Inicio</th><th>Fin (máx. 60)</th><th>Reingreso</th><th class="num">Demora</th><th>Estado</th></tr></thead><tbody>
+          ${refDia.map((r) => { const p = P.find((x) => x.user_id === r.user_id), v = V.find((x) => x.id === r.visita_id), e = refEstado(r); return `<tr><td><strong>${esc(p ? p.nombre : "?")}</strong></td><td>${esc(v ? corto(v.tienda) : "—")}</td><td class="nowrap">${hT(r.inicio)}</td><td class="nowrap">${hT(r.fin)}</td><td class="nowrap">${r.reingreso ? hT(r.reingreso) : r.sin_reingreso ? "No marcó" : "—"}</td><td class="num"${(r.demora_min || refDemoraVivo(r)) > 0 ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.reingreso || r.sin_reingreso ? (r.demora_min || 0) + " min" : refDemoraVivo(r) > 0 ? refDemoraVivo(r) + " min…" : "—"}</td><td><span class="pill ${e.k}">${esc(e.t)}</span></td></tr>`; }).join("")}
         </tbody></table></div>` : '<div class="empty">Nadie ha marcado refrigerio este día.</div>'}
       </div>
       <div class="card panel">
@@ -407,7 +415,7 @@
     intentos.forEach((c) => { const v = vById[c.visita_id], r = v && resumen[v.user_id]; if (!r) return; if (c.validacion === "rechazada") r.rech++; if ((c.alertas || []).length) r.alert++; });
     (H.RF || []).filter((x) => x.fecha >= st.hDesde && x.fecha <= st.hHasta && (!st.hProm || x.user_id === st.hProm)).forEach((x) => {
       const r = resumen[x.user_id]; if (!r) return;
-      r.ref++; r.refMin += x.minutos || 0; if (x.exceso_min > 0) r.refExc++; if (x.fin_auto) r.refAuto++;
+      r.ref++; r.refMin += x.demora_min || 0; if (x.demora_min > 0) r.refExc++; if (x.sin_reingreso) r.refAuto++;
     });
     const R = Object.values(resumen).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     const T = R.reduce((a, r) => { Object.keys(a).forEach((k) => (a[k] += r[k])); return a; }, { prog: 0, ck: 0, punt: 0, tard: 0, min: 0, sin: 0, rech: 0, alert: 0, ref: 0, refMin: 0, refExc: 0, refAuto: 0 });
@@ -421,7 +429,7 @@
     return { R, T, filas, nom };
   }
 
-  const TIPO = { ruta_asignada: "Ruta asignada", ruta_cambiada: "Ruta cambiada", ruta_quitada: "Visita quitada", ruta_publicada: "Ruta publicada", checkin: "Check-in", checkin_rechazado: "Check-in rechazado", foto_ok: "Foto validada", foto_rechazada: "Foto rechazada", foto_sin_validar: "Validación quitada", refrigerio_inicio: "Inicio de refrigerio", refrigerio_fin: "Fin de refrigerio", refrigerio_fin_auto: "Refrigerio cerrado automáticamente" };
+  const TIPO = { ruta_asignada: "Ruta asignada", ruta_cambiada: "Ruta cambiada", ruta_quitada: "Visita quitada", ruta_publicada: "Ruta publicada", checkin: "Check-in", checkin_rechazado: "Check-in rechazado", foto_ok: "Foto validada", foto_rechazada: "Foto rechazada", foto_sin_validar: "Validación quitada", refrigerio_inicio: "Inicio de refrigerio", refrigerio_fin: "Reingreso a labores", refrigerio_fin_auto: "Refrigerio terminó solo (60 min)" };
 
   function histHtml() {
     if (!H) return '<div class="card panel"><div class="empty">Cargando historial…</div></div>';
@@ -434,7 +442,7 @@
       const d = x.detalle || {};
       if (x.tipo === "ruta_cambiada") return `${esc(d.fecha || "")}: ${esc(corto(d.antes && d.antes.tienda) || "Descanso")} ${hm(d.antes && d.antes.inicio)} → ${esc(corto(d.ahora && d.ahora.tienda) || "Descanso")} ${hm(d.ahora && d.ahora.inicio)}`;
       if (x.tipo === "ruta_publicada") return "Semana del " + esc(d.semana || "");
-      if (x.tipo.startsWith("refrigerio")) return `${esc(d.fecha || "")} · ${esc(d.hora || "")}${d.tienda ? " · " + esc(corto(d.tienda)) : ""}${d.minutos != null ? " · " + d.minutos + " min" : ""}${d.exceso ? " · exceso " + d.exceso + " min" : ""}`;
+      if (x.tipo.startsWith("refrigerio")) return `${esc(d.fecha || "")} · ${esc(d.hora || "")}${d.tienda ? " · " + esc(corto(d.tienda)) : ""}${d.minutos != null ? " · " + d.minutos + " min" : ""}${d.exceso ? " · demora de reingreso " + d.exceso + " min" : ""}`;
       if (x.tipo.startsWith("checkin")) return `${esc(d.fecha || "")} · ${esc(corto(d.tienda))} · ${esc(d.hora || "")} · ${d.tarde ? "tardanza " + d.minutos_tarde + " min" : "puntual"}${d.motivo ? " · " + esc(d.motivo) : ""}`;
       return `${esc(d.fecha || "")} · ${esc(corto(d.tienda) || (d.tienda === null ? "Descanso" : ""))}${d.inicio ? " " + hm(d.inicio) + "–" + hm(d.fin) : ""}${d.motivo ? " · " + esc(d.motivo) : ""}`;
     };
@@ -455,8 +463,8 @@
       </div>
       <div class="card panel">
         <div class="panel-head"><h3>Acumulado por promotora</h3><span class="muted">Puntual = hasta 15 min después del ingreso</span></div>
-        ${R.length ? `<div class="table-wrap"><table class="ind-table"><thead><tr><th>Promotora</th><th class="num">Visitas</th><th class="num">Check-ins</th><th class="num">Puntuales</th><th class="num">Tardanzas</th><th class="num">Min. tarde</th><th class="num">Sin check-in</th><th class="num">Fotos rechazadas</th><th class="num">Puntualidad</th><th class="num">Asistencia</th><th class="num">Refrigerios</th><th class="num">Prom. min</th><th class="num">Excesos</th><th class="num">Fin auto</th></tr></thead><tbody>
-          ${R.map((r) => `<tr><td><strong>${esc(r.nombre)}</strong></td><td class="num">${r.prog}</td><td class="num">${r.ck}</td><td class="num">${r.punt}</td><td class="num">${r.tard}</td><td class="num">${r.min}</td><td class="num"${r.sin ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.sin}</td><td class="num"${r.rech ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.rech}</td><td class="num"><b>${pct(r.punt, r.ck)}</b></td><td class="num"><b>${pct(r.ck, r.prog)}</b></td><td class="num">${r.ref}</td><td class="num">${r.ref ? Math.round(r.refMin / r.ref) : "—"}</td><td class="num"${r.refExc ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.refExc}</td><td class="num"${r.refAuto ? ' style="color:#8a5d00;font-weight:800"' : ""}>${r.refAuto}</td></tr>`).join("")}
+        ${R.length ? `<div class="table-wrap"><table class="ind-table"><thead><tr><th>Promotora</th><th class="num">Visitas</th><th class="num">Check-ins</th><th class="num">Puntuales</th><th class="num">Tardanzas</th><th class="num">Min. tarde</th><th class="num">Sin check-in</th><th class="num">Fotos rechazadas</th><th class="num">Puntualidad</th><th class="num">Asistencia</th><th class="num">Refrigerios</th><th class="num">Con demora</th><th class="num">Min. demora</th><th class="num">Sin reingreso</th></tr></thead><tbody>
+          ${R.map((r) => `<tr><td><strong>${esc(r.nombre)}</strong></td><td class="num">${r.prog}</td><td class="num">${r.ck}</td><td class="num">${r.punt}</td><td class="num">${r.tard}</td><td class="num">${r.min}</td><td class="num"${r.sin ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.sin}</td><td class="num"${r.rech ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.rech}</td><td class="num"><b>${pct(r.punt, r.ck)}</b></td><td class="num"><b>${pct(r.ck, r.prog)}</b></td><td class="num">${r.ref}</td><td class="num"${r.refExc ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.refExc}</td><td class="num"${r.refMin ? ' style="color:#b42f2f;font-weight:800"' : ""}>${r.refMin}</td><td class="num"${r.refAuto ? ' style="color:#8a5d00;font-weight:800"' : ""}>${r.refAuto}</td></tr>`).join("")}
         </tbody></table></div>` : '<div class="empty">Aún no hay visitas vencidas en este rango.</div>'}
       </div>
       <div class="card panel">

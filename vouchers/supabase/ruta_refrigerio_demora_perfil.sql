@@ -1,0 +1,6 @@
+-- Aplicada el 18/12/2026 (migración ruta_refrigerio_demora_perfil):
+-- * ruta_refrigerios: reingreso, demora_min, sin_reingreso
+-- * ruta_refrigerio_terminar(): antes de 60 min = vuelta normal; después = fin a los 60 min + demora de reingreso
+-- * ruta_cerrar_refrigerios(): a los 60 min fin automático; al terminar el turno sin reingreso, sin_reingreso = true
+--   y la demora se cuenta hasta la hora de salida
+-- * mi_perfil(): agrega codigo (12 caracteres del id) y desde (fecha de alta) para el banner de bienvenida
