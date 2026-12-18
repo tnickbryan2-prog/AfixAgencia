@@ -140,3 +140,9 @@ supabase/schema.sql Tabla, bucket de fotos y seguridad
 - **Refrigerio (versión anterior):** una vez al día por promotora, 60 minutos, en cualquiera de las tiendas del día y solo después de un check-in válido. Botones "Iniciar refrigerio" y "Fin de refrigerio" con contador; la hora es la del celular validada contra la de Perú. Si pasa de 60 min queda "Exceso X min". Si no marca el fin, al terminar el turno del día se cierra solo con 60 min y la marca "Fin automático". RPC: `ruta_refrigerio_iniciar`, `ruta_refrigerio_terminar`, `ruta_cerrar_refrigerios`; tabla `ruta_refrigerios`.
 - **Datos:** `ruta_visitas`, `ruta_publicacion`, `ruta_checkins`, `ruta_refrigerios`, `ruta_historial` y bucket privado `ruta`. SQL en `supabase/ruta_beta.sql` y `supabase/ruta_antifraude_historial.sql`.
 - **Para abrir la beta a una promotora:** `update promotoras_perfil set beta = true where email = '…';`
+
+## Códigos de barra (desde 18/12/2026)
+
+- **Portal → `codigos.html` (pestaña "▮▯ Códigos", segunda después de Ruta):** solo promotoras de Sodimac y administradores. La promotora elige línea y tamaño (o busca "azul 4"), ve el código EAN-13 y lo abre en **Modo caja**: pantalla completa en blanco, código grande, número en dígitos grandes, "Copiar número" y la pantalla no se apaga. Puede armar una **cola** con lo que lleva el cliente (con cantidades) y pasarla en caja con "Siguiente". Recientes y la lista quedan guardados en el celular, así funciona sin internet.
+- **Panel → "▮▯ Códigos":** solo administradores. Agregar y editar productos (valida el dígito verificador y avisa si el código ya existe), ocultar/activar, ordenar (↑ ↓), color de la lata, CSV y cuántas veces se mostró cada código en los últimos 30 días.
+- **Archivos:** `ean13.js` (validación y dibujo del código), `codigos.html`, `codigos-admin.js`. SQL en `supabase/codigos_barra.sql`.

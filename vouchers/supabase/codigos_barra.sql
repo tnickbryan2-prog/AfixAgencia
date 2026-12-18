@@ -1,0 +1,6 @@
+-- Aplicada el 18/12/2026 (migración codigos_barra):
+-- * codigos_productos: nombre, línea, tamaño, ean (único, 13 dígitos), color, orden, activo, campaña
+--   Trigger private.codigos_valida(): rechaza códigos con dígito verificador EAN-13 incorrecto
+-- * codigos_usos: cada vez que una promotora muestra un código en "Modo caja" (producto, cantidad, fecha)
+-- * RLS: promotoras activas ven los productos activos de su campaña; solo administradores editan y ven los usos
+-- * Carga inicial: 21 productos Afix (Heavy, Medium Azul, Medium Transparente, Regular Transparente, CPVC)

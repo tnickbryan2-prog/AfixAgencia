@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#74119E" />
+  <title>Códigos de barra · Afix</title>
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=18" />
+  <style>
+    .c-wrap { max-width: 560px; margin: -10px auto 110px; padding: 0 14px; }
+    .tabs-form a { white-space: nowrap; }
+    .buscar { display: flex; align-items: center; gap: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 12px; height: 52px; margin-bottom: 12px; }
+    .buscar input { flex: 1; border: 0; outline: none; font: inherit; font-size: 16px; background: transparent; min-width: 0; }
+    .buscar button { border: 0; background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; min-width: 36px; min-height: 36px; }
+    .aviso { background: #fff4e0; color: #6b4600; border-radius: 12px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; }
+    .sel { border: 2px solid var(--purple); border-radius: 18px; padding: 14px; margin-bottom: 12px; background: #fff; }
+    .sel .k { font-size: 12px; font-weight: 800; color: var(--purple); text-transform: uppercase; letter-spacing: .05em; }
+    .sel .n { font-size: 15.5px; font-weight: 800; line-height: 1.25; margin-top: 2px; }
+    .sel .bc { border: 1px solid #f0ecf3; border-radius: 10px; padding: 8px 6px 4px; margin: 10px 0; background: #fff; }
+    .dig { text-align: center; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 22px; font-weight: 800; letter-spacing: 3px; margin-top: 2px; }
+    .sel .acc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sel .acc .btn { height: 50px; font-size: 15px; }
+    .cant { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+    .cant button { width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 20px; font-weight: 800; color: var(--purple); cursor: pointer; }
+    .cant b { font-size: 18px; color: #1d1424; min-width: 26px; text-align: center; }
+    .sec { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 4px 4px 8px; }
+    .recs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .recs button { display: flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 0 12px; min-height: 40px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; color: #1d1424; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); flex: none; display: inline-block; }
+    .recs .dot { width: 10px; height: 10px; }
+    .lin { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+    .lin-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .lin-h b { font-size: 15px; display: block; }
+    .lin-h small { font-size: 12px; color: var(--muted); }
+    .tams { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+    .tams button { height: 52px; border-radius: 12px; border: 1.5px solid #e2d3ec; background: #fff; color: var(--purple); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+    .tams button.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .vacio { text-align: center; color: var(--muted); padding: 26px 12px; }
+    .bar-bottom { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(29,20,36,.08); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); z-index: 20; }
+    .bar-bottom .in { max-width: 560px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+    .bar-bottom .count { font-size: 13px; color: var(--muted); flex: 1; min-width: 0; }
+    .bar-bottom .count b { color: var(--purple); font-size: 16px; }
+    .bar-bottom .count span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-bottom .btn { height: 50px; padding: 0 18px; background: #1d1424; color: #fff; }
+    /* Modo caja */
+    .caja { position: fixed; inset: 0; background: #fff; z-index: 100; display: flex; flex-direction: column; color: #1d1424; }
+    .caja.hidden { display: none; }
+    .caja-top { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid #f0ecf3; }
+    .caja-top button { width: 46px; height: 46px; border-radius: 12px; border: 0; background: #f3e8f8; color: var(--purple); font-size: 22px; font-weight: 800; cursor: pointer; }
+    .caja-top .t { flex: 1; font-weight: 800; font-size: 16px; }
+    .caja-top .pos { font-size: 13px; font-weight: 800; background: #1d1424; color: #fff; border-radius: 999px; padding: 6px 12px; }
+    .caja-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 10px 14px; max-width: 760px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+    .caja-nom { display: flex; align-items: center; gap: 10px; }
+    .caja-nom div { flex: 1; font-size: 20px; font-weight: 800; line-height: 1.2; }
+    .caja-nom .x { font-size: 22px; font-weight: 800; color: var(--purple); background: #f3e8f8; border-radius: 12px; padding: 6px 12px; }
+    .caja .dig { font-size: 30px; letter-spacing: 4px; }
+    .caja-ops { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+    .caja-ops button { min-height: 44px; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 0 14px; font: inherit; font-weight: 800; font-size: 14px; color: var(--purple); cursor: pointer; }
+    .caja-chips { display: flex; gap: 6px; padding: 0 14px 6px; overflow-x: auto; max-width: 760px; width: 100%; margin: 0 auto; box-sizing: border-box; scrollbar-width: none; }
+    .caja-chips button { flex: none; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; padding: 4px 10px; color: #1d1424; }
+    .caja-chips button.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .caja-chips button.ok { background: #e3f4ea; border-color: #bfe3cd; color: #1f7a45; }
+    .caja-bot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); max-width: 760px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+    .caja-bot button { height: 58px; border-radius: 14px; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+    .caja-bot .prev { border: 1.5px solid var(--line); background: #fff; color: var(--purple); }
+    .caja-bot .next { border: 0; background: var(--purple); color: #fff; font-size: 17px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand-mark">A</div>
+      <div><h1>Códigos de barra</h1><p>Muéstralo en caja si no pueden pistolear</p></div>
+    </div>
+  </header>
+
+  <main class="c-wrap">
+    <nav class="tabs-form"><a href="index.html">Registro</a><a href="ruleta.html">🎡 Ruleta</a><a href="precios.html">💲 Precios</a><a href="sos.html">📸 Nuevo análisis</a></nav>
+    <label class="buscar">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#74119e" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="q" type="search" placeholder="Busca: azul 4, heavy 8, cpvc…" autocomplete="off" aria-label="Buscar producto" />
+      <button type="button" id="qX" aria-label="Borrar búsqueda" class="hidden">×</button>
+    </label>
+    <div id="aviso" class="aviso hidden"></div>
+    <div id="sel"></div>
+    <div id="recsBox" class="hidden"><div class="sec">Usados recientemente</div><div class="recs" id="recs"></div></div>
+    <div class="sec">Elige línea y tamaño</div>
+    <div id="lista"><div class="vacio">Cargando productos…</div></div>
+  </main>
+
+  <div class="bar-bottom"><div class="in">
+    <div class="count"><b id="colaN">0 productos</b> en la cola de caja<span id="colaTxt">Agrega lo que lleva el cliente</span></div>
+    <button class="btn" id="irCaja" type="button">Ir a caja →</button>
+  </div></div>
+
+  <section class="caja hidden" id="caja" aria-label="Modo caja">
+    <div class="caja-top"><button type="button" id="cCerrar" aria-label="Cerrar modo caja">✕</button><div class="t">Modo caja</div><span class="pos" id="cPos">1 de 1</span></div>
+    <div class="caja-mid">
+      <div class="caja-nom"><span class="dot" id="cDot" style="width:18px;height:18px"></span><div id="cNom"></div><span class="x" id="cCant">x1</span></div>
+      <div id="cBar"></div>
+      <div class="dig" id="cDig"></div>
+      <div class="caja-ops"><button type="button" id="cCopiar">Copiar número</button><span>☀ Sube el brillo al máximo</span></div>
+    </div>
+    <div class="caja-chips" id="cChips"></div>
+    <div class="caja-bot"><button type="button" class="prev" id="cPrev">◀ Anterior</button><button type="button" class="next" id="cNext">Siguiente ▶</button></div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js?v=23"></script>
+  <script src="ean13.js?v=1"></script>
+  <script src="banner.js?v=1"></script>
+  <script src="sesion.js?v=8"></script>
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+    const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\bonz\b|\boz\b|\bonzas?\b/g, "");
+    const tamN = (t) => parseFloat(t) || 0;
+    const corto = (p) => p.linea.replace(" Transparente", " Transp.") + " " + p.tamano;
+
+    let sb = null, admin = false, P = [], sel = null, cant = 1, cola = ls.get("codigos_cola", []), ci = 0, usados = new Set(), wake = null;
+
+    document.addEventListener("sesion", async (e) => {
+      const p = e.detail.perfil; admin = e.detail.admin;
+      if (!admin && !(p && (p.campanas || ["sodimac"]).includes("sodimac"))) { location.replace("index.html"); return; }
+      sb = window.__sbClient;
+      await cargar();
+    });
+
+    async function cargar() {
+      const cache = ls.get("codigos_cache", null);
+      try {
+        const { data, error } = await sb.from("codigos_productos").select("id,nombre,linea,tamano,ean,color,orden,activo").eq("activo", true).order("orden");
+        if (error) throw error;
+        P = data || []; ls.set("codigos_cache", { at: Date.now(), P });
+        $("aviso").classList.add("hidden");
+      } catch (er) {
+        if (cache && cache.P) {
+          P = cache.P;
+          $("aviso").textContent = "Sin conexión: estás viendo la última lista guardada en tu celular.";
+          $("aviso").classList.remove("hidden");
+        } else { $("lista").innerHTML = '<div class="vacio">No se pudo cargar la lista. Revisa tu conexión.</div>'; return; }
+      }
+      cola = cola.filter((c) => P.some((p) => p.id === c.id));
+      render();
+    }
+
+    function lineas(q) {
+      const L = [];
+      P.forEach((p) => {
+        if (q && !q.split(/\s+/).filter(Boolean).every((w) => norm(p.nombre + " " + p.linea + " " + p.tamano).includes(w))) return;
+        let l = L.find((x) => x.nombre === p.linea);
+        if (!l) L.push((l = { nombre: p.linea, color: p.color, items: [] }));
+        l.items.push(p);
+      });
+      L.forEach((l) => l.items.sort((a, b) => tamN(a.tamano) - tamN(b.tamano)));
+      return L;
+    }
+
+    function render() {
+      const q = norm($("q").value).trim();
+      $("qX").classList.toggle("hidden", !q);
+      const L = lineas(q);
+      if (q && !sel && L.length === 1 && L[0].items.length === 1) sel = L[0].items[0];
+      $("lista").innerHTML = L.length ? L.map((l) => `<div class="lin"><div class="lin-h"><span class="dot" style="background:${esc(l.color)}"></span><div><b>${esc(l.nombre)}</b><small>${l.items.length} tamaño${l.items.length === 1 ? "" : "s"}</small></div></div>
+        <div class="tams">${l.items.map((p) => `<button type="button" data-id="${esc(p.id)}" class="${sel && sel.id === p.id ? "on" : ""}" aria-pressed="${!!(sel && sel.id === p.id)}">${esc(p.tamano)}</button>`).join("")}</div></div>`).join("")
+        : '<div class="vacio">No hay productos con esa búsqueda.</div>';
+
+      if (sel) {
+        $("sel").innerHTML = `<div class="sel"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="k">Listo para caja</div><div class="n">${esc(sel.nombre)}</div></div><span class="dot" style="background:${esc(sel.color)};margin-top:4px"></span></div>
+          <div class="bc">${EAN13.svg(sel.ean, { height: 120 })}<div class="dig">${esc(EAN13.digitos(sel.ean))}</div></div>
+          <div class="acc"><button class="btn btn-primary" type="button" id="selFull">⛶ Pantalla completa</button><button class="btn btn-ghost" type="button" id="selAdd">+ Agregar a la cola</button></div>
+          <div class="cant">Cantidad <button type="button" id="cMenos" aria-label="Menos">−</button><b id="cantN">${cant}</b><button type="button" id="cMas" aria-label="Más">+</button></div></div>`;
+        $("selFull").onclick = () => abrirCaja([{ id: sel.id, cant }]);
+        $("selAdd").onclick = () => {
+          const ya = cola.find((c) => c.id === sel.id);
+          if (ya) ya.cant = Math.min(99, ya.cant + cant); else cola.push({ id: sel.id, cant });
+          ls.set("codigos_cola", cola); cant = 1; renderCola(); render();
+        };
+        $("cMenos").onclick = () => { cant = Math.max(1, cant - 1); $("cantN").textContent = cant; };
+        $("cMas").onclick = () => { cant = Math.min(99, cant + 1); $("cantN").textContent = cant; };
+      } else $("sel").innerHTML = "";
+
+      const rec = ls.get("codigos_rec", []).map((id) => P.find((p) => p.id === id)).filter(Boolean);
+      $("recsBox").classList.toggle("hidden", !rec.length || !!q);
+      $("recs").innerHTML = rec.map((p) => `<button type="button" data-id="${esc(p.id)}"><span class="dot" style="background:${esc(p.color)}"></span>${esc(corto(p))}</button>`).join("");
+      renderCola();
+    }
+
+    function elegir(id) {
+      sel = P.find((p) => p.id === id) || null; cant = 1;
+      if (sel) ls.set("codigos_rec", [sel.id, ...ls.get("codigos_rec", []).filter((x) => x !== sel.id)].slice(0, 4));
+      render();
+      window.scrollTo({ top: $("sel").offsetTop - 10, behavior: "smooth" });
+    }
+    $("lista").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) elegir(b.dataset.id); });
+    $("recs").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) elegir(b.dataset.id); });
+    $("q").addEventListener("input", () => { sel = null; render(); });
+    $("qX").onclick = () => { $("q").value = ""; sel = null; render(); $("q").focus(); };
+
+    function renderCola() {
+      const items = cola.map((c) => ({ ...c, p: P.find((p) => p.id === c.id) })).filter((x) => x.p);
+      const n = items.reduce((a, x) => a + x.cant, 0);
+      $("colaN").textContent = n + (n === 1 ? " producto" : " productos");
+      $("colaTxt").textContent = items.length ? items.map((x) => corto(x.p) + (x.cant > 1 ? " x" + x.cant : "")).join(" · ") : "Agrega lo que lleva el cliente";
+    }
+    $("irCaja").onclick = () => {
+      if (!cola.length) { if (sel) abrirCaja([{ id: sel.id, cant }]); else alert("Elige un producto o agrega productos a la cola."); return; }
+      abrirCaja(cola, true);
+    };
+
+    // ---------- Modo caja ----------
+    let lista = [], esCola = false;
+    async function abrirCaja(items, deCola) {
+      lista = items.map((c) => ({ ...c, p: P.find((p) => p.id === c.id) })).filter((x) => x.p);
+      if (!lista.length) return;
+      esCola = !!deCola; ci = 0; usados = new Set();
+      $("caja").classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch {}
+      try { if (navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); } catch {}
+      pintarCaja();
+    }
+    function cerrarCaja() {
+      $("caja").classList.add("hidden");
+      document.body.style.overflow = "";
+      try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+      try { if (wake) wake.release(); } catch {} wake = null;
+    }
+    function pintarCaja() {
+      const x = lista[ci];
+      $("cPos").textContent = (ci + 1) + " de " + lista.length;
+      $("cDot").style.background = x.p.color;
+      $("cNom").textContent = x.p.nombre;
+      $("cCant").textContent = "x" + x.cant;
+      const h = Math.max(150, Math.min(280, Math.round(window.innerHeight * 0.3)));
+      $("cBar").innerHTML = EAN13.svg(x.p.ean, { height: h });
+      $("cDig").textContent = EAN13.digitos(x.p.ean);
+      $("cCopiar").textContent = "Copiar número";
+      $("cChips").innerHTML = lista.length > 1 ? lista.map((y, j) => `<button type="button" data-j="${j}" class="${j === ci ? "on" : j < ci ? "ok" : ""}">${j < ci ? "✓ " : ""}${esc(corto(y.p))}${y.cant > 1 ? " x" + y.cant : ""}</button>`).join("") : "";
+      $("cPrev").disabled = ci === 0;
+      $("cNext").textContent = ci === lista.length - 1 ? "✓ Terminé" : "Siguiente ▶";
+      // Registro de uso (solo promotoras): una vez por producto en esta pasada por caja
+      if (!admin && sb && !usados.has(x.p.id)) {
+        usados.add(x.p.id);
+        sb.from("codigos_usos").insert({ producto_id: x.p.id, cantidad: x.cant }).then(() => {}, () => {});
+      }
+    }
+    $("cCerrar").onclick = cerrarCaja;
+    $("cPrev").onclick = () => { if (ci > 0) { ci--; pintarCaja(); } };
+    $("cNext").onclick = () => {
+      if (ci < lista.length - 1) { ci++; pintarCaja(); return; }
+      if (esCola && confirm("¿Terminaste de pasar todos los productos? Se vaciará la cola.")) { cola = []; ls.set("codigos_cola", cola); renderCola(); }
+      cerrarCaja();
+    };
+    $("cChips").addEventListener("click", (e) => { const b = e.target.closest("button[data-j]"); if (b) { ci = +b.dataset.j; pintarCaja(); } });
+    $("cCopiar").onclick = async () => {
+      const t = lista[ci].p.ean;
+      try { await navigator.clipboard.writeText(t); $("cCopiar").textContent = "✓ Número copiado"; } catch { $("cCopiar").textContent = t; }
+    };
+    window.addEventListener("resize", () => { if (!$("caja").classList.contains("hidden")) pintarCaja(); });
+    document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && !$("caja").classList.contains("hidden") && navigator.wakeLock) { try { wake = await navigator.wakeLock.request("screen"); } catch {} } });
+  })();
+  </script>
+</body>
+</html>

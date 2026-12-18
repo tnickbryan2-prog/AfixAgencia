@@ -93,7 +93,7 @@
   const homeOf = (camps) => (camps.includes("sodimac") ? "index.html" : "precios-caqueta.html");
   // Ruta: primera pestaña del menú para administradores y promotoras de Sodimac.
   // Si el menú no entra en la pantalla, se avisa que hay que deslizarlo.
-  function tabRuta(ok) {
+  function tabRuta(ok, codigos) {
     if (!ok) return;
     document.querySelectorAll(".tabs-form, .tabs-top").forEach((nav) => {
       if (nav.querySelector('a[href="ruta.html"]')) return;
@@ -101,6 +101,12 @@
       a.href = "ruta.html"; a.textContent = "🗺 Ruta";
       if (here === "ruta.html") a.className = "active";
       nav.insertBefore(a, nav.firstElementChild);
+      if (codigos && !nav.querySelector('a[href="codigos.html"]')) {
+        const c = document.createElement("a");
+        c.href = "codigos.html"; c.textContent = "▮▯ Códigos";
+        if (here === "codigos.html") c.className = "active";
+        a.after(c);
+      }
       nav.classList.add("t5");
       const hint = document.createElement("div");
       hint.className = "tabs-hint"; hint.setAttribute("aria-hidden", "true");
@@ -127,7 +133,8 @@
     client().rpc("mi_identidad").then(({ data }) => { if (data) window.Bienvenida.render(data, client()); }).catch(() => {});
   }
   function avisar(perfil, admin) {
-    tabRuta(!!admin || !!(perfil && (perfil.campanas || ["sodimac"]).includes("sodimac")));
+    const sod = !!admin || !!(perfil && (perfil.campanas || ["sodimac"]).includes("sodimac"));
+    tabRuta(sod, sod);
     window.SESION_ADMIN = !!admin;
     document.dispatchEvent(new CustomEvent("sesion", { detail: { perfil, admin: !!admin } }));
   }
