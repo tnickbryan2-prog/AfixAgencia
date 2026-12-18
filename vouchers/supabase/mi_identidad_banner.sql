@@ -1,0 +1,4 @@
+-- Aplicada el 18/12/2026 (migración mi_identidad_banner):
+-- * admin_emails.nombre y panel_lectores.nombre (nombre para mostrar)
+-- * public.mi_identidad(): nombre, rol (promotora/ejecutivo/admin/coordinadora/lector), código de identificación
+--   (12 caracteres del id de usuario), fecha de alta y campañas; la usa el banner de bienvenida (banner.js)

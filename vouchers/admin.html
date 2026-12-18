@@ -17,6 +17,11 @@
   <style>
     .rol-lector.ruta-gestor #tabs .tab[data-tab="ruta"] { display: revert !important; }
     .rol-lector.ruta-gestor #tab-ruta:not(.hidden) { display: block !important; }
+    /* Con el banner de bienvenida arriba, las tarjetas ya no suben sobre la cabecera */
+    .con-banner #appView > .ses-banner { margin: -36px 0 16px; }
+    .con-banner #appView .kpis { margin-top: 0; }
+    .con-banner #appView [style*="margin-top:-36px"] { margin-top: 0 !important; }
+    .con-banner #tab-precios .prec-camp { margin-top: 0 !important; }
     #tab-precios .prec-camp { margin: -36px 0 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 18px; }
     #tab-precios .prec-camp label { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--purple); }
     #tab-precios .prec-camp select { height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 700; min-width: min(100%, 360px); background: #fff; }
@@ -166,6 +171,7 @@
   <script src="usuarios-admin.js?v=2"></script>
   <script src="caqueta-admin.js?v=1"></script>
   <script src="ruta-admin.js?v=5"></script>
+  <script src="banner.js?v=1"></script>
   <script>
     (function () {
       const CFG = window.APP_CONFIG;
@@ -218,6 +224,11 @@
         $("roleBadge").textContent = gestorRuta ? "Coordinadora de ruta" : "Solo lectura";
         if (!gestorRuta && LECTOR_TABS.includes("ruta")) LECTOR_TABS.splice(LECTOR_TABS.indexOf("ruta"), 1);
         $("roleBadge").classList.toggle("hidden", !lector);
+        if (window.Bienvenida && !document.querySelector(".ses-banner")) {
+          API.client().rpc("mi_identidad").then(({ data }) => {
+            if (data && Bienvenida.render(data, null, { prepend: $("appView") })) document.body.classList.add("con-banner");
+          }, () => {});
+        }
         if (lector) {
           const act = document.querySelector("#tabs .tab.active");
           let guardada = null; try { guardada = sessionStorage.getItem("admin_tab"); } catch {}
