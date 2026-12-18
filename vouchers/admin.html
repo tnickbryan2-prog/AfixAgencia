@@ -213,11 +213,16 @@
         if (lector) { try { const g = await API.client().rpc("es_ruta_gestor"); gestorRuta = g.data === true; } catch {} }
         document.body.classList.toggle("ruta-gestor", gestorRuta);
         if (gestorRuta && !LECTOR_TABS.includes("ruta")) LECTOR_TABS.push("ruta");
+        const tabRuta = document.querySelector('#tabs .tab[data-tab="ruta"]');
+        if (tabRuta) { if (gestorRuta) tabRuta.style.setProperty("display", "inline-block", "important"); else tabRuta.style.removeProperty("display"); }
+        $("roleBadge").textContent = gestorRuta ? "Coordinadora de ruta" : "Solo lectura";
         if (!gestorRuta && LECTOR_TABS.includes("ruta")) LECTOR_TABS.splice(LECTOR_TABS.indexOf("ruta"), 1);
         $("roleBadge").classList.toggle("hidden", !lector);
         if (lector) {
           const act = document.querySelector("#tabs .tab.active");
-          if (act && !LECTOR_TABS.includes(act.dataset.tab)) document.querySelector('#tabs .tab[data-tab="registros"]').click();
+          let guardada = null; try { guardada = sessionStorage.getItem("admin_tab"); } catch {}
+          if (gestorRuta && !guardada) document.querySelector('#tabs .tab[data-tab="ruta"]').click();
+          else if (act && !LECTOR_TABS.includes(act.dataset.tab)) document.querySelector('#tabs .tab[data-tab="registros"]').click();
         }
         $("loginView").classList.add("hidden");
         $("appView").classList.remove("hidden");

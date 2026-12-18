@@ -118,7 +118,14 @@
     if (!p) {
       // Administradores y lectores pueden ver el portal sin nombre fijo
       const rol = await c.rpc("mi_rol");
-      if (rol.data === "admin" || rol.data === "lector") { del(KEY); ready(() => { addChip("Administrador"); document.documentElement.classList.remove("ses-wait"); avisar(null, rol.data === "admin"); }); return; }
+      if (rol.data === "admin" || rol.data === "lector") {
+        // Coordinadora de ruta (lectora): también ve la pestaña Ruta en el portal
+        let gestor = false;
+        if (rol.data === "lector") { try { const g = await c.rpc("es_ruta_gestor"); gestor = g.data === true; } catch {} }
+        del(KEY);
+        ready(() => { addChip(rol.data === "admin" ? "Administrador" : gestor ? "Coordinadora de ruta" : "Lectura"); document.documentElement.classList.remove("ses-wait"); avisar(null, rol.data === "admin"); if (gestor) tabRuta(true); });
+        return;
+      }
       await c.auth.signOut(); del(KEY);
       return toLogin("e=sinacceso");
     }
